@@ -263,14 +263,29 @@ fast bad one.
 
 **The levers left**, roughly largest first:
 
-1. *Coach and draft in one call*, about −1.1 s. The coach's tactics would
-   become a field in the `beat_line` tool instead of a separate round trip.
-   This costs the coach's separate audit text and its ability to run on a
-   different model.
-2. *The widget fires early.* The widget knows each beat's latency from the
+1. *The widget fires early.* The widget knows each beat's latency from the
    `timing` frame, so it could send the request that much before the beat is
    due and have the line land on schedule. It would need a "visitor started
    typing" check at landing time, so it never talks over someone.
+2. *A shorter coach note.* The coach's ~1.1 s is mostly the ~175 tokens it
+   writes (on Haiku 5.5's tokenizer), not the round trip, so tightening
+   `coach_note` is what would buy time, if the plays survive it.
 3. *Turn the coach off* (Engagement → House rules, `outreach.beatCoach`),
    about −1.1 s today, at the cost of tactical quality. This is a switch, not
    a code change.
+
+**Tried and reverted: the coach folded into the draft call** (21 Dec 2026).
+The play became the first three fields of `beat_line`, so one call named the
+play and wrote the line. Measured live against the two-call coach:
+
+| | Separate coach (kept) | Folded in |
+| --- | --- | --- |
+| Nudge, time to line (median of 8) | 3.31 s | 3.50 s |
+| Nudges that spoke | 8 of 8 | 5 of 8 |
+| Beat evals that spoke (5 reps × 5 cases) | 18 of 25 | 15 of 25 |
+
+The draft still had to write the play, so its stage grew to 1.6–2.1 s, about
+the coach and the draft added together. Folding it in also moved the
+veto-lesson read (~0.3 s) onto the waiting path, where the coach call had
+hidden it. It saved no time and held more often, so it was reverted the same
+day.
