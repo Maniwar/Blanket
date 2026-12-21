@@ -303,6 +303,30 @@ function resolveModel(data: ConciergeData): string {
   return Deno.env.get("MODEL") || DEFAULT_MODEL;
 }
 
+/** A per-request stage clock for the proactive paths. Each mark records the
+ *  milliseconds since the previous one, so a snapshot reads as a waterfall:
+ *  where a beat's seconds actually went, in order. It rides the beat's SSE
+ *  stream as a `timing` frame (the widget ignores keys it does not act on) and
+ *  the beat's audit row, so a slow beat can be read instead of estimated.
+ *  Measured December 2026, before anything was changed: an anonymous nudge on
+ *  Blanket took ~6 s to its first word, of which the model calls were ~4 s. */
+function stageClock() {
+  const t0 = performance.now();
+  let last = t0;
+  const stages: Record<string, number> = {};
+  return {
+    mark(name: string): void {
+      const now = performance.now();
+      stages[name] = (stages[name] ?? 0) + Math.round(now - last);
+      last = now;
+    },
+    snapshot(): { stages: Record<string, number>; total_ms: number } {
+      return { stages: { ...stages }, total_ms: Math.round(performance.now() - t0) };
+    },
+  };
+}
+type StageClock = ReturnType<typeof stageClock>;
+
 // Diagnostic beat rows — beat_hold ("stayed quiet") and beat_veto ("judge killed
 // a line") — are pure observability: the Actions tab reads them to explain silence
 // and vetoes, but nothing operational depends on them. On a busy site beat_hold is
@@ -7157,6 +7181,7 @@ async function handleSelfTest(req: Request): Promise<Response> {
 // ── POST — streaming chat ────────────────────────────────────────────────────
 
 async function handleChatPost(req: Request): Promise<Response> {
+  const clock = stageClock();
   // Rate limit. Anonymous traffic: strict per-IP wall. A signed-in,
   // email-verified patron gets a roomier window keyed by user id — proactive
   // beats are chat calls too, so an engaged patron at a driving pace could
@@ -7181,6 +7206,7 @@ async function handleChatPost(req: Request): Promise<Response> {
       "Too many requests. The concierge takes a short pause — try again in a few minutes.");
   }
 
+  clock.mark("auth_ratelimit");
   // Body validation (v1 rules + optional session_key).
   let parsed: unknown;
   try { parsed = await req.json(); } catch {
@@ -7188,6 +7214,7 @@ async function handleChatPost(req: Request): Promise<Response> {
   }
   const validated = validateBody(parsed);
   if (typeof validated === "string") return jsonError(req, 400, validated);
+  clock.mark("parse");
 
   // Proactive follow-up: the client reports the shopper fell quiet with a
   // nudge context. Append a synthetic instruction (never shown, never logged
@@ -7479,6 +7506,7 @@ async function handleChatPost(req: Request): Promise<Response> {
     });
   }
 
+  clock.mark("beat_decision");
   // Proactive opener: the visitor just opened (or reopened) the concierge. Speak
   // first, contextually, toward the goals — never wait for them to type. The
   // instruction is injected (never logged as their words); the model may call
@@ -7525,6 +7553,7 @@ async function handleChatPost(req: Request): Promise<Response> {
     });
   }
 
+  clock.mark("opener_prep");
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!apiKey) return jsonError(req, 500, "Server is not configured (missing API key).");
 
@@ -7541,6 +7570,7 @@ async function handleChatPost(req: Request): Promise<Response> {
 
   // Signed-in awareness (anonymous on absent/invalid token; never errors).
   const customer = await verifyUser(req);
+  clock.mark("verify_user");
   // "Opening beat" = a proactive greet/reengage opener, or the very first turn with
   // no assistant reply yet. Only then do the RE-ENGAGEMENT banner and the "on your
   // very first line" directive framing belong in the prompt — mid-conversation they
@@ -7555,6 +7585,7 @@ async function handleChatPost(req: Request): Promise<Response> {
   // is served, not re-sold. Empty string when the calendar is off.
   const bookingCtx = await bookingContextBlock(data.config, customer, validated.sessionKey);
   const editionCtx = await editionContextBlock();
+  clock.mark("booking_edition");
   scheduleJudgeDigest(); // piggybacked weekly check — fire-and-forget, never on the reply path
   const qaKick = typeof validated.sessionKey === "string" && validated.sessionKey.startsWith("qa-");
   scheduleStarterBake(qaKick); // starters wire their own answers up — never on the reply path
@@ -7570,6 +7601,7 @@ async function handleChatPost(req: Request): Promise<Response> {
     );
     goalStatus = gsRows && gsRows[0] ? gsRows[0].goal_status : null;
   }
+  clock.mark("goal_status");
   const currentSection = typeof validated.context.section === "string" ? validated.context.section : null;
   const sysParts = buildSystemPrompt(
     data, renderLiveState(validated.context, customerLine), customer !== null, goalStatus, currentSection,
@@ -7591,6 +7623,7 @@ async function handleChatPost(req: Request): Promise<Response> {
   // the model work; awaited again before the stream finishes.
   const conversationPromise = logUserTurn(validated, customer, isNudge || isOpener, ip);
   const startedAt = Date.now();
+  clock.mark("system_prompt");
 
   // ── NPS capture (NPS.md) — deterministic, never model-dependent. A scale-
   // pill tap arrives as a normal user turn carrying context.nps={score}; the
@@ -7912,6 +7945,7 @@ async function handleChatPost(req: Request): Promise<Response> {
   //    ({speak, line}) — a typed field the model cannot decorate, which retired
   //    the whole [HOLD]-sentinel-leak class (decorated holds like **[HOLD]**
   //    used to slip regex scrubbing into the transcript). ──
+  clock.mark("pre_branch");
   if (isNudge || isOpener) {
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
@@ -7938,11 +7972,13 @@ async function handleChatPost(req: Request): Promise<Response> {
               npsCoachBrief(customer?.id),
             ]);
             const learning = learningPart + npsPart;
+            clock.mark("coach_prep");
             coaching = await coachBeatLine(apiKey, model, system, validated.messages, learning);
             const block = coachingBlock(coaching);
             if (block) system.push({ type: "text", text: block });
           }
         } catch { /* coach is advisory; never blocks the beat */ }
+        clock.mark("coach");
         // The judge's memory (JUDGE_COACH_LOOP.md §5): recent blocked drafts —
         // this conversation's, plus the house's latest for this beat kind —
         // ride the drafter's context so a killed shape is never drafted twice.
@@ -7987,6 +8023,7 @@ async function handleChatPost(req: Request): Promise<Response> {
               "\nDraft a line free of every defect above, or hold." });
           }
         } catch { /* teaching is advisory */ }
+        clock.mark("vetoes");
         const draftOnce = async (extraSys: string | null): Promise<{ speak: boolean; text: string }> => {
           let sp = false;
           let tx = "";
@@ -8059,6 +8096,7 @@ async function handleChatPost(req: Request): Promise<Response> {
         } catch { /* a broken config never blocks the beat */ }
         if (beatKindPaused) { speak = false; text = ""; }
         else ({ speak, text } = await draftOnce(null));
+        clock.mark("draft");
         const held = !speak || text.length === 0;
         // The reach-out judge: a spoken line is reviewed before it ships
         // (default ON; Engagement → House rules turns it off). Fail-open —
@@ -8135,6 +8173,7 @@ async function handleChatPost(req: Request): Promise<Response> {
             }
           } catch { /* fail-open */ }
         }
+        clock.mark("judge");
         if (held || vetoReason !== null) {
           send({ hold: 1 });
           // A held beat is invisible in the transcript by design — record it so
@@ -8152,9 +8191,10 @@ async function handleChatPost(req: Request): Promise<Response> {
                 action: vetoReason !== null ? "beat_veto" : "beat_hold", serial: null,
                 payload: vetoReason !== null
                   ? { kind: isNudge ? "nudge" : "opener", line: text, reason: vetoReason, decision: beatAudit ?? undefined, coaching: coaching ?? undefined,
-                      redraft: redrafted || undefined, first_line: firstKill ? firstKill.line : undefined, first_reason: firstKill ? firstKill.reason : undefined }
+                      redraft: redrafted || undefined, first_line: firstKill ? firstKill.line : undefined, first_reason: firstKill ? firstKill.reason : undefined,
+                      timing: clock.snapshot() }
                   : { kind: isNudge ? "nudge" : "opener", decision: beatAudit ?? undefined, coaching: coaching ?? undefined,
-                      paused: beatKindPaused || undefined },
+                      paused: beatKindPaused || undefined, timing: clock.snapshot() },
                 result: vetoReason !== null ? "vetoed — " + vetoReason : "beat held — nothing new to say",
               }).catch(() => { /* audit failures never break the chat */ });
             }
@@ -8177,7 +8217,7 @@ async function handleChatPost(req: Request): Promise<Response> {
               pgInsert("concierge_actions", {
                 conversation_id: cid, user_id: customer?.id ?? null, email: customer?.email ?? null,
                 action: "beat_action", serial: null,
-                payload: { ...beatAudit, outcome: "spoke", coaching: coaching ?? undefined, redraft: redrafted || undefined },
+                payload: { ...beatAudit, outcome: "spoke", coaching: coaching ?? undefined, redraft: redrafted || undefined, timing: clock.snapshot() },
                 result: String(beatAudit.action ?? ""),
               }).catch(() => { /* audit failures never break the chat */ });
               // The goodbye (or the survey that rode it) actually SPOKE — the
@@ -8192,6 +8232,8 @@ async function handleChatPost(req: Request): Promise<Response> {
             }
           } catch { /* skip meta */ }
         }
+        // the waterfall, for anyone reading the stream (the widget ignores it)
+        send({ timing: clock.snapshot() });
         try {
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           controller.close();
@@ -8837,6 +8879,7 @@ async function handleSiteGet(req: Request): Promise<Response> {
 // and composes one short outreach line. Returns { text: null } to fall back to
 // the client's own line (all goals met, disabled, no key, or any failure).
 async function handleReengage(req: Request): Promise<Response> {
+  const clock = stageClock();
   const fallback = () => jsonResponse(req, 200, { text: null });
   try {
     const ip = (req.headers.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
@@ -9045,6 +9088,7 @@ async function handleReengage(req: Request): Promise<Response> {
     // Engagement → House rules toggle). Reuses this bubble's full sys as context
     // and appends a private STRATEGY block. Fail-open. The judge still reviews.
     let coaching: { move: string; tactic: string; avoid: string } | null = null;
+    clock.mark("preamble");
     try {
       const oc = data.config?.outreach as Record<string, unknown> | undefined;
       if (oc?.beatCoach !== false) {
@@ -9053,10 +9097,12 @@ async function handleReengage(req: Request): Promise<Response> {
           npsCoachBrief(customer?.id),
         ]);
         const learning = learningPart + npsPart;
+        clock.mark("coach_prep");
         coaching = await coachBeatLine(apiKey, model, sys, [{ role: "user", content: "Write the line now." }], learning);
         sys += coachingBlock(coaching);
       }
     } catch { /* coach is advisory; never blocks the bubble */ }
+    clock.mark("coach");
     const started = Date.now();
     const res = await llmFetch("reengage", {
       method: "POST",
@@ -9084,6 +9130,7 @@ async function handleReengage(req: Request): Promise<Response> {
     if (!res.ok) return fallback();
     // deno-lint-ignore no-explicit-any
     const msg = await res.json() as any;
+    clock.mark("draft");
     const blocks = Array.isArray(msg.content) ? msg.content : [];
     // deno-lint-ignore no-explicit-any
     const tu = blocks.find((b: any) => b.type === "tool_use" && b.name === "beat_line");
@@ -9154,6 +9201,7 @@ async function handleReengage(req: Request): Promise<Response> {
         }
       }
     } catch { /* fail-open — the line still goes out */ }
+    clock.mark("judge");
 
     // Persist the outreach line so the conversation log stays COMPLETE. The
     // shopper sees this in the closed-panel bubble, and — for a signed-in patron
@@ -9201,8 +9249,9 @@ async function handleReengage(req: Request): Promise<Response> {
         }).catch(() => { /* audit is best-effort */ });
       }
     } catch { /* logging is best-effort; the shopper still gets their line */ }
+    clock.mark("persist");
 
-    return jsonResponse(req, 200, { text });
+    return jsonResponse(req, 200, { text, timing: clock.snapshot() });
   } catch { return fallback(); }
 }
 
