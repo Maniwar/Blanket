@@ -150,6 +150,34 @@ export function hasPendingAsk(trailingRunLines: string[]): boolean {
   return trailingRunLines.some((l) => typeof l === "string" && l.includes("?"));
 }
 
+/** The brief's SPENT mark for a later check-in: the concierge's own lines
+ *  since the shopper last spoke, quoted back, with what they covered marked
+ *  spent. ENGAGEMENT & PACING promises "the beat brief marks them"; for a
+ *  signed-in patron crossSurfaceRecall does, but an anonymous visitor's
+ *  in-panel check-ins got only a pointer to the vary-the-door rule. Live, a
+ *  third check-in after two lines about one cloth described the same cloth's
+ *  look again half the time ("its dye looks richest in lamplight"): a new
+ *  adjective, the same door. Quoting the lines lets the model see the subject
+ *  itself, on any site — no product list needed. Empty when there is nothing
+ *  on their screen to protect. */
+export function spentDoorsNote(trailingRunLines: string[]): string {
+  const lines = trailingRunLines
+    .filter((l) => typeof l === "string" && l.trim())
+    .slice(-4)
+    .map((l) => l.replace(/\{\{[^{}]*\}\}/g, "").replace(/\s+/g, " ").trim().slice(0, 160))
+    .filter(Boolean);
+  if (!lines.length) return "";
+  const named = extractSubjects(lines);
+  return " SPENT SINCE THEY LAST SPOKE — your own lines, still unanswered on their screen (oldest " +
+    "first): " + lines.map((l, i) => `[${i + 1}] "${l}"`).join(" ") + ". Whatever these lines " +
+    "described or recommended is SPENT until the shopper speaks: do not describe it again, praise it " +
+    "again, or place it in their home again — a new adjective or a new setting for the same thing is " +
+    "the same door. Name it again only as the object of a genuinely different door (how it is cared " +
+    "for, what arrives with it, who makes it, how it reaches them), or open a door about something " +
+    "else." + (named.length ? " (Named in those lines: " + named.join(", ") + ".)" : "") +
+    " If no door is left, a plain still-here line, or hold.";
+}
+
 /** Whether the visitor's last line is a WRAP-UP — either an explicit "I'm done"
  * (a clear signal even inside a longer sentence) or a BARE farewell/thanks that
  * stands alone. The closing survey rides a genuine goodbye, so a closing that

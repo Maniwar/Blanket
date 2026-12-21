@@ -67,6 +67,7 @@ import {
   adaptRequestForModel,
   readBeatLine,
   readBool,
+  spentDoorsNote,
   stripRetiredBetas,
   withoutAddedStrict,
   hasBareToolLine,
@@ -7368,6 +7369,12 @@ async function handleChatPost(req: Request): Promise<Response> {
     const recall = await crossSurfaceRecall(req);
     const unansweredAsk = unansweredAskLocal || recall.pendingAsk;
     const crossNote = recall.note;
+    // A later check-in marks what its own unanswered lines already covered
+    // (spentDoorsNote, beats.ts). crossNote does this for a signed-in patron
+    // from the server log; without it, the client transcript is the record.
+    const spentNote = !crossNote && cnt >= 2
+      ? spentDoorsNote(trailingRun.map((m) => typeof m.content === "string" ? m.content : ""))
+      : "";
     // The Sales Ledger decides this beat's action — numbers, not guessing.
     // Signed-out or any failure → null → the prompt's own judgment applies.
     let beatDecision: BeatDecision | null = null;
@@ -7619,7 +7626,7 @@ async function handleChatPost(req: Request): Promise<Response> {
       role: "user",
       content:
         `[Context note, not the shopper's words: they have been quiet about ${secs} seconds ` +
-        `(check-in #${cnt}). Follow your ENGAGEMENT & PACING procedure.${crossNote}${askGuard}${doorNote}${groundNote} ${decision}${actionBrief}${houseNote}${emailNote}${beatNotes} ` +
+        `(check-in #${cnt}). Follow your ENGAGEMENT & PACING procedure.${crossNote}${spentNote}${askGuard}${doorNote}${groundNote} ${decision}${actionBrief}${houseNote}${emailNote}${beatNotes} ` +
         `Do not greet them again as if they just arrived.]`,
     });
   }

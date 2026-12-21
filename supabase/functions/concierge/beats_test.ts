@@ -20,6 +20,7 @@ import {
   adaptRequestForModel,
   readBeatLine,
   readBool,
+  spentDoorsNote,
   strictSchema,
   withoutAddedStrict,
   stripRetiredBetas,
@@ -1127,4 +1128,36 @@ Deno.test("readBool accepts the strings a model writes for a boolean", () => {
   assertEq(readBool(" yes "), true, "yes");
   assertEq(readBool("maybe"), null, "maybe");
   assertEq(readBool(1), null, "1");
+});
+
+// ── spentDoorsNote: a later check-in sees what it already said ─────────────
+
+Deno.test("spentDoorsNote quotes the unanswered lines and marks them spent", () => {
+  const note = spentDoorsNote([
+    "The Loden is the deep green — moss after rain. It suits a reading corner.",
+    "Still with the Loden? It pairs well with a north-facing room.",
+  ]);
+  assert(note.includes('[1] "The Loden is the deep green'), "first line quoted");
+  assert(note.includes('[2] "Still with the Loden?'), "second line quoted");
+  assert(note.includes("SPENT"), "marked spent");
+  assert(note.includes("Named in those lines: Loden."), "named subject listed once");
+  // a description in new words is called out as the same door
+  assert(/new adjective or a new setting/.test(note), "re-description named as a repeat");
+});
+
+Deno.test("spentDoorsNote is empty with nothing on screen, and stays bounded", () => {
+  assertEq(spentDoorsNote([]), "", "no lines");
+  assertEq(spentDoorsNote(["", "   "]), "", "blank lines");
+  const many = Array.from({ length: 9 }, (_, i) => `Line ${i} ` + "x".repeat(400));
+  const note = spentDoorsNote(many);
+  assert(note.includes("Line 8") && !note.includes("Line 4 "), "keeps the last four");
+  assert(!note.includes("x".repeat(161)), "each line capped at 160 chars");
+  // widget tokens are not subjects — they are dropped from the quote
+  assert(!spentDoorsNote(["Pick one {{reply:A}} {{reply:B}}"]).includes("{{"), "tokens dropped");
+});
+
+Deno.test("spentDoorsNote works for a site with no known product names", () => {
+  const note = spentDoorsNote(["This walnut desk has the hand-oiled finish and ships flat."]);
+  assert(note.includes("hand-oiled finish"), "the line itself carries the subject");
+  assert(!note.includes("Named in those lines"), "no subject list when none is known");
 });
