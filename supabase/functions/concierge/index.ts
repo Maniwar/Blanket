@@ -68,6 +68,7 @@ import {
   readBeatLine,
   readBool,
   spentDoorsNote,
+  type SubjectName,
   stripRetiredBetas,
   withoutAddedStrict,
   hasBareToolLine,
@@ -611,6 +612,13 @@ interface OrderRow {
 const EMAIL_COLORWAY: Record<string, string> = {
   ungefaerbt: "Ungefärbt", loden: "Loden", graphit: "Graphit",
 };
+
+/** The site's products as the spent-subject detector should recognise them:
+ *  each variant label, with its key as an alias. Built from EMAIL_COLORWAY
+ *  because the kit stamps that map with each site's own variant keys and
+ *  labels, so this is never the reference house's names on another site. */
+const SUBJECT_NAMES: SubjectName[] = Object.entries(EMAIL_COLORWAY)
+  .map(([key, label]) => ({ label, aliases: [key] }));
 
 /** Fire-and-forget async work that must not block or fail the response. */
 function bg(p: Promise<unknown>): void {
@@ -4042,7 +4050,7 @@ async function crossSurfaceRecall(
     if (out.lines.length) {
       // Structured subjects beat lossy 140-char prefixes: a serial or cloth
       // mentioned past the truncation point used to slip the guard entirely.
-      const subjects = extractSubjects(out.lines);
+      const subjects = extractSubjects(out.lines, SUBJECT_NAMES);
       out.note = " YOUR RECENT LINES ACROSS ALL SURFACES (in-panel and closed-panel bubbles — the " +
         "shopper hears ONE concierge; newest first): " +
         out.lines.map((l, i) => `[${i + 1}] ${l.slice(0, 140)}`).join("  ") +
@@ -7373,7 +7381,7 @@ async function handleChatPost(req: Request): Promise<Response> {
     // (spentDoorsNote, beats.ts). crossNote does this for a signed-in patron
     // from the server log; without it, the client transcript is the record.
     const spentNote = !crossNote && cnt >= 2
-      ? spentDoorsNote(trailingRun.map((m) => typeof m.content === "string" ? m.content : ""))
+      ? spentDoorsNote(trailingRun.map((m) => typeof m.content === "string" ? m.content : ""), SUBJECT_NAMES)
       : "";
     // The Sales Ledger decides this beat's action — numbers, not guessing.
     // Signed-out or any failure → null → the prompt's own judgment applies.
@@ -9131,7 +9139,7 @@ async function handleReengage(req: Request): Promise<Response> {
         }
       }
     }
-    const repeatSubjects = extractSubjects(recentLines);
+    const repeatSubjects = extractSubjects(recentLines, SUBJECT_NAMES);
     const repeatGuard = recentLines.length
       ? " YOUR OWN RECENT LINES to this shopper (newest first): " +
         recentLines.map((l, i) => `[${i + 1}] ${l.slice(0, 140)}`).join("  ") +

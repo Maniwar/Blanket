@@ -144,8 +144,8 @@ export function proposalGate(
 }
 
 /** A question is pending if ANY line of the trailing assistant run carries a
- * question mark — not only when a line ENDS in one. "Shall I open the
- * register? The Loden suits it." is still an open question. */
+ * question mark — not only when a line ENDS in one. "Shall I hold one for
+ * you? It suits a north room." is still an open question. */
 export function hasPendingAsk(trailingRunLines: string[]): boolean {
   return trailingRunLines.some((l) => typeof l === "string" && l.includes("?"));
 }
@@ -160,14 +160,14 @@ export function hasPendingAsk(trailingRunLines: string[]): boolean {
  *  adjective, the same door. Quoting the lines lets the model see the subject
  *  itself, on any site — no product list needed. Empty when there is nothing
  *  on their screen to protect. */
-export function spentDoorsNote(trailingRunLines: string[]): string {
+export function spentDoorsNote(trailingRunLines: string[], names: Array<string | SubjectName> = []): string {
   const lines = trailingRunLines
     .filter((l) => typeof l === "string" && l.trim())
     .slice(-4)
     .map((l) => l.replace(/\{\{[^{}]*\}\}/g, "").replace(/\s+/g, " ").trim().slice(0, 160))
     .filter(Boolean);
   if (!lines.length) return "";
-  const named = extractSubjects(lines);
+  const named = extractSubjects(lines, names);
   // No hold exit here, on purpose: the first version ended "…or hold", and
   // the drafter held 11 of 12 times while the coach had named a fresh door
   // (care) every time. Spent closes those doors; it is not a reason for
@@ -213,10 +213,25 @@ export function isWrapUp(text: string): boolean {
   return re.test(t);
 }
 
+/** One of the site's own products, as a line might write it: the display
+ *  label, plus aliases such as the variant key ("option-a" for "Option A"). */
+export interface SubjectName {
+  label: string;
+  aliases?: string[];
+}
+
+// lower case, accents dropped: "Crème" and "CREME" fold to one form
+const foldName = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** Extract the concrete SUBJECTS from recent assistant lines — serial numbers,
- * colorways, and the recurring proposal themes — so the spent-subject contract
- * keys on structure instead of a lossy 140-char prefix. */
-export function extractSubjects(lines: string[]): string[] {
+ * the site's own product names, and the recurring proposal themes — so the
+ * spent-subject contract keys on structure instead of a lossy 140-char prefix.
+ *
+ * `names` is the site's catalogue (index.ts passes SUBJECT_NAMES, built from
+ * the stamped variant labels). This used to be a regex of the reference
+ * house's three cloths, so every other stamped site matched no product at all. */
+export function extractSubjects(lines: string[], names: Array<string | SubjectName> = []): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   const push = (s: string) => {
@@ -226,16 +241,29 @@ export function extractSubjects(lines: string[]): string[] {
       out.push(s);
     }
   };
+  // one whole-word matcher per name; an alias of a single character would
+  // match half the alphabet, so those are skipped
+  const matchers = names.flatMap((n) => {
+    const label = typeof n === "string" ? n : n?.label;
+    if (typeof label !== "string" || !label.trim()) return [];
+    const forms = [label, ...(typeof n === "string" ? [] : (n.aliases || []))]
+      .filter((a): a is string => typeof a === "string")
+      .map((a) => foldName(a).trim())
+      .filter((a) => a.length >= 2);
+    if (!forms.length) return [];
+    // a hyphen and a space are the same join ("option-a" / "option a")
+    const alt = forms.map((a) => escapeRe(a).replace(/[-\s]+/g, "[-\\s]+")).join("|");
+    return [{ label: label.trim(), re: new RegExp(`(?<![\\p{L}\\p{N}])(?:${alt})(?![\\p{L}\\p{N}])`, "u") }];
+  });
   for (const line of lines) {
     if (typeof line !== "string") continue;
     for (const m of line.matchAll(/N[ºo°]\s?([\d][\d,.]*)/gi)) {
       push("Nº " + m[1].replace(/[.,]$/, ""));
     }
-    for (const m of line.matchAll(/\b(Loden|Graphit|Ungef[aä]rbt)\b/gi)) {
-      push(m[1][0].toUpperCase() + m[1].slice(1).toLowerCase());
-    }
+    const folded = foldName(line);
+    for (const n of matchers) if (n.re.test(folded)) push(n.label);
     if (/\bgift\b/i.test(line)) push("the gift proposal");
-    if (/\bcompanion\b/i.test(line)) push("the companion-cloth proposal");
+    if (/\bcompanion\b/i.test(line)) push("the companion proposal");
     if (/\baddress\b/i.test(line)) push("the address subject");
     if (/\{\{action:signin\}\}|\bsign(?:ing)?[ -]?in\b/i.test(line)) {
       push("the sign-in invitation");

@@ -323,11 +323,18 @@ Deno.test("hasPendingAsk sees a mid-line question mark", () => {
   assert(hasPendingAsk(["A statement.", "Which room is it for?"]), "any line of the run counts");
 });
 
+// The reference house's catalogue, as index.ts builds it from EMAIL_COLORWAY.
+const CLOTHS = [
+  { label: "Ungefärbt", aliases: ["ungefaerbt"] },
+  { label: "Loden", aliases: ["loden"] },
+  { label: "Graphit", aliases: ["graphit"] },
+];
+
 Deno.test("extractSubjects pulls serials, cloths, and proposal themes", () => {
   const subjects = extractSubjects([
     "Nº 14,220 still carries a placeholder address — shall I take the real one?",
     "The Loden would suit a north room; as a gift the card can carry another name.",
-  ]);
+  ], CLOTHS);
   assert(subjects.includes("Nº 14,220") || subjects.includes("Nº 14220"), "serial extracted: " + subjects.join("|"));
   assert(subjects.includes("Loden"), "cloth extracted");
   assert(subjects.some((s) => s.includes("gift")), "gift theme extracted");
@@ -379,7 +386,7 @@ Deno.test("extractSubjects marks the sign-in invitation as a spent subject", () 
   const subjects = extractSubjects([
     "Sign in and the register opens itself.\n{{action:signin}}",
     "The Loden suits a north room.",
-  ]);
+  ], CLOTHS);
   assert(subjects.some((s) => s.includes("sign-in")), "sign-in theme extracted: " + subjects.join("|"));
   const clean = extractSubjects(["The Loden suits a north room."]);
   assert(!clean.some((s) => s.includes("sign-in")), "no sign-in theme without the offer");
@@ -1136,7 +1143,7 @@ Deno.test("spentDoorsNote quotes the unanswered lines and marks them spent", () 
   const note = spentDoorsNote([
     "The Loden is the deep green — moss after rain. It suits a reading corner.",
     "Still with the Loden? It pairs well with a north-facing room.",
-  ]);
+  ], CLOTHS);
   assert(note.includes('[1] "The Loden is the deep green'), "first line quoted");
   assert(note.includes('[2] "Still with the Loden?'), "second line quoted");
   assert(note.includes("ALREADY SAID"), "marked as said");
@@ -1164,4 +1171,37 @@ Deno.test("spentDoorsNote works for a site with no known product names", () => {
   const note = spentDoorsNote(["This walnut desk has the hand-oiled finish and ships flat."]);
   assert(note.includes("hand-oiled finish"), "the line itself carries the subject");
   assert(!note.includes("Named in those lines"), "no subject list when none is known");
+});
+
+// ── extractSubjects: the site's own names, never the reference house's ─────
+
+Deno.test("extractSubjects knows no product unless the site names it", () => {
+  // the reference house's cloths are not built in any more
+  const none = extractSubjects(["The Loden would suit a north room."]);
+  assert(!none.includes("Loden"), "no built-in catalogue: " + none.join("|"));
+  // a stamped site's labels are found, in the site's own spelling
+  const sample = [
+    { label: "Option A", aliases: ["option-a"] },
+    { label: "Option B", aliases: ["option-b"] },
+  ];
+  same(extractSubjects(["Option B ships flat; option-a is the wider one."], sample), ["Option A", "Option B"], "stamped labels");
+  same(extractSubjects(["I'd go with option a for that room."], sample), ["Option A"], "hyphen and space are one join");
+  // plain strings work as labels too
+  same(extractSubjects(["The walnut desk suits a study."], ["Walnut Desk"]), ["Walnut Desk"], "string label");
+});
+
+Deno.test("extractSubjects matches across case and accents, as whole words", () => {
+  same(extractSubjects(["UNGEFARBT keeps a bright room warm."], CLOTHS), ["Ungefärbt"], "accent-free capitals");
+  same(extractSubjects(["the ungefaerbt one"], CLOTHS), ["Ungefärbt"], "the variant key spelling");
+  same(extractSubjects(["Lodenfrey is a shop, not a cloth."], CLOTHS), [], "no match inside a longer word");
+  // a one-letter alias would match everywhere: skipped
+  same(extractSubjects(["a fine choice"], [{ label: "Model A", aliases: ["a"] }]), [], "single-letter alias ignored");
+  // garbage in the list never throws
+  same(extractSubjects(["x"], [null as unknown as string, { label: "" }, { label: "(.*)" }]), [], "bad names ignored");
+});
+
+Deno.test("spentDoorsNote names the site's products from the list it is given", () => {
+  const note = spentDoorsNote(["The Loden suits a north room."], CLOTHS);
+  assert(note.includes("Named in those lines: Loden."), "named from the list");
+  assert(!spentDoorsNote(["The Loden suits a north room."]).includes("Named in those lines"), "no list, no names");
 });
