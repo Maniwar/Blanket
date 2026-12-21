@@ -404,3 +404,14 @@ exit of its own. Replayed live:
 
 `beat-pending-question-no-reask` (check-in #2) spoke 8 of 8 with it, with no
 question mark and a new door each time.
+
+**Product names come from the site, not the engine.** `extractSubjects`, which
+fills the "named in those lines" list here and the SPENT SUBJECTS lists in
+cross-surface recall and re-engagement, used to match this house's three
+cloths by a hard-coded regex. beats.ts ships verbatim to every stamped site,
+so on any other site it recognised no product at all. It now takes the names
+as a parameter. index.ts builds `SUBJECT_NAMES` from `EMAIL_COLORWAY`, which
+the kit stamps with each site's own variant keys and labels. Matching ignores
+case and accents, accepts the variant key as an alias, and matches whole
+words only. The kit's stamp now fails if a reference product name reappears in
+beats.ts.
