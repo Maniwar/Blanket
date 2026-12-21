@@ -18,6 +18,10 @@ import {
   decodeEntities,
   extractPageChunks,
   adaptRequestForModel,
+  readBeatLine,
+  readBool,
+  strictSchema,
+  withoutAddedStrict,
   stripRetiredBetas,
   stripBareToolLines,
   safeWatchUrl,
@@ -998,4 +1002,123 @@ Deno.test("stripBareToolLines never touches real copy", () => {
   const plain = "Yes.\nAbsolutely\nLine dry it.";
   assertEq(stripBareToolLines(plain), plain, "plain lines kept");
   assertEq(stripBareToolLines(""), "", "empty");
+});
+
+// ── Strict tool use: forced calls get a schema the API enforces ────────────
+// Live on Haiku 5.5, 10 of 11 "held" beats were a line in the wrong field.
+
+const same = (a: unknown, b: unknown, msg: string) => assertEq(JSON.stringify(a), JSON.stringify(b), msg);
+
+const BEAT_TOOL = {
+  name: "beat_line",
+  description: "speak or hold",
+  input_schema: {
+    type: "object",
+    properties: { speak: { type: "boolean" }, line: { type: "string" } },
+    required: ["speak", "line"],
+  },
+};
+
+Deno.test("adaptRequestForModel makes the forced tool strict, and only that tool", () => {
+  const other = { name: "lookup", input_schema: { type: "object", properties: { q: { type: "string" } } } };
+  const out = adaptRequestForModel({
+    model: "claude-haiku-5-5", tools: [BEAT_TOOL, other], tool_choice: { type: "tool", name: "beat_line" },
+  });
+  const [beat, look] = out.tools as Record<string, unknown>[];
+  assertEq(beat.strict, true, "forced tool strict");
+  assertEq((beat.input_schema as Record<string, unknown>).additionalProperties, false, "closed object");
+  assert(!("strict" in look), "unforced tool untouched");
+  assertEq(look, other, "unforced tool is the same object");
+  // the caller's tool definition is never mutated
+  assert(!("strict" in BEAT_TOOL) && !("additionalProperties" in BEAT_TOOL.input_schema), "caller's tool mutated");
+  // Opus 5.5 refuses forced tool_choice: auto + strict on the named tool
+  const op = adaptRequestForModel({ model: "claude-opus-5-5", tools: [BEAT_TOOL], tool_choice: { type: "tool", name: "beat_line" } });
+  assertEq((op.tool_choice as { type: string }).type, "auto", "opus auto");
+  assertEq((op.tools as Record<string, unknown>[])[0].strict, true, "opus strict");
+});
+
+Deno.test("adaptRequestForModel leaves strict off where it is not known to work", () => {
+  for (const body of [
+    { model: "claude-3-5-haiku-20241022", tools: [BEAT_TOOL], tool_choice: { type: "tool", name: "beat_line" } },
+    { model: "claude-haiku-5-5", tools: [BEAT_TOOL], tool_choice: { type: "auto" } },
+    { model: "claude-haiku-5-5", tools: [BEAT_TOOL] },
+    { model: "claude-haiku-5-5", tools: [{ ...BEAT_TOOL, strict: false }], tool_choice: { type: "tool", name: "beat_line" } },
+  ]) {
+    const t = (adaptRequestForModel(body).tools as Record<string, unknown>[])[0];
+    assert(t.strict !== true, `strict added for ${JSON.stringify(body).slice(0, 80)}`);
+  }
+});
+
+Deno.test("strictSchema closes every object and refuses what strict would 400 on", () => {
+  const nested = strictSchema({
+    type: "object",
+    properties: {
+      items: { type: "array", items: { type: "object", properties: { q: { type: "string" } }, required: ["q"] } },
+      // a PROPERTY named like a keyword is a name, not a keyword
+      not: { type: "string" },
+      minimum: { type: "string", enum: ["a", "b"] },
+    },
+    required: ["items"],
+  });
+  assert(nested !== null, "a compliant schema compiles");
+  assertEq(nested!.additionalProperties, false, "top object closed");
+  // deno-lint-ignore no-explicit-any
+  assertEq((nested as any).properties.items.items.additionalProperties, false, "nested object closed");
+  // deno-lint-ignore no-explicit-any
+  same((nested as any).properties.minimum.enum, ["a", "b"], "enum kept as written");
+  for (const bad of [
+    { type: "object", properties: { n: { type: "integer", minimum: 1 } } },
+    { type: "object", properties: { n: { type: "array", items: { type: "string" }, maxItems: 3 } } },
+    { type: "object", properties: { n: { type: "array", items: { type: "string" }, minItems: 2 } } },
+    { type: "object", properties: { n: { oneOf: [{ type: "string" }, { type: "number" }] } } },
+    { type: "object", properties: {}, additionalProperties: true },
+  ]) assertEq(strictSchema(bad), null, `should refuse ${JSON.stringify(bad)}`);
+  // minItems 1 is allowed
+  assert(strictSchema({ type: "object", properties: { n: { type: "array", items: { type: "string" }, minItems: 1 } } }) !== null, "minItems 1");
+  // more than 24 optional fields across the schema: send it non-strict
+  const wide: Record<string, unknown> = {};
+  for (let k = 0; k < 25; k++) wide["f" + k] = { type: "string" };
+  assertEq(strictSchema({ type: "object", properties: wide }), null, "25 optional fields");
+});
+
+Deno.test("withoutAddedStrict restores the caller's own tool for the 400 fallback", () => {
+  const body = { model: "claude-haiku-5-5", tools: [BEAT_TOOL], tool_choice: { type: "tool", name: "beat_line" } };
+  const adapted = adaptRequestForModel(body);
+  const plain = withoutAddedStrict(adapted, body);
+  assert(plain !== null, "something to undo");
+  same(plain!.names, ["beat_line"], "names");
+  assertEq((plain!.body.tools as unknown[])[0], BEAT_TOOL, "original definition back");
+  // nothing made strict: nothing to undo
+  assertEq(withoutAddedStrict(adaptRequestForModel({ model: "claude-haiku-5-5", tools: [BEAT_TOOL] }), body), null, "no strict, no undo");
+});
+
+Deno.test("readBeatLine reads the input as the schema says", () => {
+  same(readBeatLine({ speak: true, line: " Hello. " }), { speak: true, line: "Hello.", misfiled: false }, "speak");
+  same(readBeatLine({ speak: false, line: "" }), { speak: false, line: "", misfiled: false }, "hold");
+  same(readBeatLine(undefined), { speak: false, line: "", misfiled: false }, "no input");
+});
+
+Deno.test("readBeatLine recovers the misfiled lines Haiku 5.5 wrote", () => {
+  // live: the line written into the boolean
+  const live = "Tell me which room it would live in, and I'll tell you which cloth suits its light.";
+  same(readBeatLine({ speak: live, line: "" }), { speak: true, line: live, misfiled: true }, "line in speak");
+  // live: speak true, line under another key
+  same(readBeatLine({ speak: true, text: "Want the swatch?" }), { speak: true, line: "Want the swatch?", misfiled: true }, "other key");
+  // stringly booleans
+  same(readBeatLine({ speak: "false", line: "" }).speak, false, "'false' holds");
+  same(readBeatLine({ speak: "true", line: "Hi." }), { speak: true, line: "Hi.", misfiled: true }, "'true' speaks");
+  // no decision, but a line: speak it (the judge still sees it)
+  same(readBeatLine({ line: "Hi." }), { speak: true, line: "Hi.", misfiled: true }, "missing speak");
+  // a real hold stays a hold even with other junk keys
+  same(readBeatLine({ speak: false, line: "", note: "nothing new" }).speak, false, "hold kept");
+  // speak true, no line anywhere: nothing to show
+  same(readBeatLine({ speak: true, line: "" }), { speak: true, line: "", misfiled: false }, "empty speak");
+});
+
+Deno.test("readBool accepts the strings a model writes for a boolean", () => {
+  assertEq(readBool(true), true, "true");
+  assertEq(readBool("False"), false, "False");
+  assertEq(readBool(" yes "), true, "yes");
+  assertEq(readBool("maybe"), null, "maybe");
+  assertEq(readBool(1), null, "1");
 });

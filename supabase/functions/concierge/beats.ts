@@ -1242,6 +1242,17 @@ const THINKS_BY_DEFAULT_FAST_RE = /claude-haiku-5/i;
 export function adaptRequestForModel(body: Record<string, unknown>): Record<string, unknown> {
   const model = typeof body.model === "string" ? body.model : "";
   const out: Record<string, unknown> = { ...body };
+  // Strict first, while tool_choice still names the forced tool (the step
+  // below may turn a forced choice into "auto" for models that refuse it).
+  const forced = out.tool_choice as { type?: string; name?: string } | undefined;
+  if (forced && forced.type === "tool" && forced.name && Array.isArray(out.tools) && STRICT_TOOLS_RE.test(model)) {
+    out.tools = (out.tools as unknown[]).map((t) => {
+      const tool = t as Record<string, unknown>;
+      if (!tool || tool.name !== forced.name || tool.strict !== undefined || !tool.input_schema) return t;
+      const schema = strictSchema(tool.input_schema);
+      return schema ? { ...tool, input_schema: schema, strict: true } : t;
+    });
+  }
   if (NO_SAMPLING_RE.test(model)) {
     delete out.temperature;
     delete out.top_p;
@@ -1262,6 +1273,138 @@ export function adaptRequestForModel(body: Record<string, unknown>): Record<stri
     out.thinking = { type: "disabled" };
   }
   return out;
+}
+
+// ── Strict tool use on forced calls ──────────────────────────────────────────
+// Every structured call the engine makes forces one tool (beat_line, the
+// judge's verdict, the coach's note, NPS classify, …) and then reads fields
+// off the input as if the schema guaranteed them. It did not: without
+// `strict`, the schema is guidance. Seen live on 21 Dec 2026 on Haiku 5.5, in
+// 10 of 11 "held" proactive beats: the line written into the boolean `speak`
+// field (`speak: "Tell me which room…"`), or `speak: true` with the line
+// missing. `speak === true` failed, so a good line was silently dropped as a
+// hold. Strict tool use makes the API guarantee the input matches the schema.
+//
+// Strict has rules of its own (structured-outputs schema rules): every object
+// must say `additionalProperties: false`; some keywords are a 400 (numeric
+// bounds, oneOf, not, array bounds beyond minItems 0/1, open
+// additionalProperties); at most 24 optional fields and 16 unions per request.
+// strictSchema() adds the `additionalProperties: false` the engine's schemas
+// leave out, and returns null for anything it cannot make compliant, so a
+// schema strict would reject is sent exactly as before, never as a 400.
+const STRICT_TOOLS_RE =
+  /claude-(haiku-4-5|haiku-5|sonnet-4-[56]|sonnet-5|opus-4-[15-8]|opus-5|fable-5|mythos-5|mythos-preview)/i;
+const STRICT_REJECTS = new Set([
+  "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
+  "oneOf", "not", "maxItems", "uniqueItems", "patternProperties", "dependentSchemas",
+  "if", "then", "else", "contains", "propertyNames", "unevaluatedProperties",
+]);
+
+/** A copy of `schema` that strict tool use accepts — `additionalProperties:
+ *  false` on every object, everything else untouched — or null when it uses
+ *  something strict would refuse (then the caller sends it non-strict). */
+export function strictSchema(schema: unknown): Record<string, unknown> | null {
+  let optional = 0, unions = 0;
+  const walk = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(walk);
+    if (!node || typeof node !== "object") return node;
+    const n = node as Record<string, unknown>;
+    for (const k of Object.keys(n)) if (STRICT_REJECTS.has(k)) throw new Error(k);
+    if (typeof n.minItems === "number" && n.minItems > 1) throw new Error("minItems");
+    if (n.additionalProperties !== undefined && n.additionalProperties !== false) throw new Error("additionalProperties");
+    if (Array.isArray(n.type) || Array.isArray(n.anyOf)) unions++;
+    const copy: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(n)) {
+      // `properties` and `$defs` map NAMES to schemas — walk the schemas, but
+      // never read a property called "not" or "minimum" as a keyword
+      copy[k] = (k === "properties" || k === "$defs" || k === "definitions") && v && typeof v === "object" && !Array.isArray(v)
+        ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([pk, pv]) => [pk, walk(pv)]))
+        : (k === "enum" || k === "const" || k === "required" || k === "default" || k === "description" || k === "title")
+        ? v
+        : walk(v);
+    }
+    if (n.type === "object" || (n.properties && typeof n.properties === "object")) {
+      const props = Object.keys((n.properties as Record<string, unknown>) || {});
+      const req = new Set(Array.isArray(n.required) ? (n.required as string[]) : []);
+      optional += props.filter((p) => !req.has(p)).length;
+      copy.additionalProperties = false;
+      if (!Array.isArray(copy.required)) copy.required = [];
+    }
+    return copy;
+  };
+  try {
+    const out = walk(schema) as Record<string, unknown>;
+    if (!out || typeof out !== "object" || Array.isArray(out)) return null;
+    if (optional > 24 || unions > 16) return null;
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/** A yes/no field read as a boolean: true/false, or the strings a model writes
+ *  when the schema is not enforced ("true", "no", …). null for anything else. */
+export function readBool(v: unknown): boolean | null {
+  if (v === true || v === false) return v;
+  if (typeof v !== "string") return null;
+  const t = v.trim().toLowerCase();
+  if (t === "true" || t === "yes") return true;
+  if (t === "false" || t === "no") return false;
+  return null;
+}
+
+/** Read a `beat_line` tool input — `{speak, line}`. With strict tool use this
+ *  is a plain read. The tolerance is for a call strict did not cover (the 400
+ *  fallback, a model outside STRICT_TOOLS_RE), shaped by what Haiku 5.5 did
+ *  without it: the line written into `speak` (`speak: "Tell me which room…"`)
+ *  and `speak: true` with the line under another key. Read literally, both
+ *  were holds — a written line dropped. Read here, the line goes on to the
+ *  judge like any other, so the tolerance never skips a check. `misfiled`
+ *  says the input did not match the schema. */
+export function readBeatLine(input: unknown): { speak: boolean; line: string; misfiled: boolean } {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return { speak: false, line: "", misfiled: !!input };
+  const i = input as Record<string, unknown>;
+  let line = typeof i.line === "string" ? i.line.trim() : "";
+  let misfiled = typeof i.speak !== "boolean" || (i.line !== undefined && typeof i.line !== "string");
+  let speak = readBool(i.speak);
+  if (speak === null && typeof i.speak === "string" && i.speak.trim()) {
+    // the line itself, written into the decision field
+    if (!line) line = i.speak.trim();
+    speak = true;
+  }
+  if (speak === null) speak = !!line; // no decision written: a written line means speak
+  if (speak && !line) {
+    // the line under a key the schema does not have — the longest string wins
+    for (const [k, v] of Object.entries(i)) {
+      if (k === "speak" || k === "line" || typeof v !== "string") continue;
+      if (v.trim().length > line.length) { line = v.trim(); misfiled = true; }
+    }
+  }
+  return { speak, line, misfiled };
+}
+
+/** `adapted` with the strict step undone: every tool it made strict goes back
+ *  to the caller's own definition. null when it made none strict. The safety
+ *  net for a strict request the API refuses anyway (a 400 for a rule
+ *  strictSchema() does not know): the caller resends this, as before. */
+export function withoutAddedStrict(
+  adapted: Record<string, unknown>,
+  original: Record<string, unknown>,
+): { body: Record<string, unknown>; names: string[] } | null {
+  if (!Array.isArray(adapted.tools)) return null;
+  const mine = new Map<string, unknown>();
+  for (const t of Array.isArray(original.tools) ? original.tools : []) {
+    const o = t as Record<string, unknown>;
+    if (o && typeof o.name === "string") mine.set(o.name, o);
+  }
+  const names: string[] = [];
+  const tools = (adapted.tools as unknown[]).map((t) => {
+    const a = t as Record<string, unknown>;
+    const o = a && typeof a.name === "string" ? mine.get(a.name) as Record<string, unknown> | undefined : undefined;
+    if (a && a.strict === true && o && o.strict === undefined) { names.push(String(a.name)); return o; }
+    return t;
+  });
+  return names.length ? { body: { ...adapted, tools }, names } : null;
 }
 
 /** The `anthropic-beta` values that are GA now and only add noise. The API

@@ -65,7 +65,10 @@ import {
   RECOGNITION_JUDGE_NOTE,
   tallyJudgeVotes,
   adaptRequestForModel,
+  readBeatLine,
+  readBool,
   stripRetiredBetas,
+  withoutAddedStrict,
   hasBareToolLine,
   stripBareToolLines,
 } from "./beats.ts";
@@ -2932,26 +2935,47 @@ function logLlmUsage(
   } catch { /* the meter never blocks the message */ }
 }
 
+// Tools whose strict request the API refused in this isolate: sent plain from
+// then on, so a schema strict cannot take costs one extra round trip, once.
+const strictRefused = new Set<string>();
+
 /** Every Messages API call leaves through here. The body is adapted to the
  *  contract its model accepts (adaptRequestForModel — see beats.ts for why
  *  that matters more than it looks: the judge and coach are fail-open, so a
  *  rejected request silently ships lines unjudged) and retired betas are
- *  dropped. A body that is not JSON goes out exactly as written. */
-function messagesFetch(init: RequestInit): Promise<Response> {
+ *  dropped. A forced tool goes out strict; if the API refuses the strict
+ *  form with a 400, the same request is resent without it — strict can make
+ *  a call stricter, never make a working call fail. A body that is not JSON
+ *  goes out exactly as written. */
+async function messagesFetch(init: RequestInit): Promise<Response> {
   let next: RequestInit = init;
+  let plain: { body: Record<string, unknown>; names: string[] } | null = null;
   try {
-    if (typeof init.body === "string") {
-      const body = JSON.parse(init.body);
-      if (body && typeof body === "object" && !Array.isArray(body)) {
-        next = { ...next, body: JSON.stringify(adaptRequestForModel(body as Record<string, unknown>)) };
-      }
-    }
     const headers = new Headers(init.headers);
     const beta = stripRetiredBetas(headers.get("anthropic-beta"));
     if (beta) headers.set("anthropic-beta", beta); else headers.delete("anthropic-beta");
     next = { ...next, headers };
+    if (typeof init.body === "string") {
+      const body = JSON.parse(init.body);
+      if (body && typeof body === "object" && !Array.isArray(body)) {
+        const adapted = adaptRequestForModel(body as Record<string, unknown>);
+        plain = withoutAddedStrict(adapted, body as Record<string, unknown>);
+        const send = plain && plain.names.some((n) => strictRefused.has(n)) ? plain.body : adapted;
+        if (send !== adapted) plain = null;
+        next = { ...next, body: JSON.stringify(send) };
+      }
+    }
   } catch { /* send it as written */ }
-  return fetch("https://api.anthropic.com/v1/messages", next);
+  const res = await fetch("https://api.anthropic.com/v1/messages", next);
+  if (res.status !== 400 || !plain) return res;
+  const why = await res.text().catch(() => "");
+  const retry = await fetch("https://api.anthropic.com/v1/messages", { ...next, body: JSON.stringify(plain.body) });
+  // only a plain request that then works says strict was the problem
+  if (retry.ok) {
+    for (const n of plain.names) strictRefused.add(n);
+    console.warn(`strict tool use refused for ${plain.names.join(",")}; sent without it: ${why.slice(0, 300)}`);
+  }
+  return retry;
 }
 
 // Drop-in for fetch(api.anthropic.com/v1/messages): same Response back, usage
@@ -4733,8 +4757,9 @@ async function judgeBeatLine(
       const j = await res.json() as any;
       // deno-lint-ignore no-explicit-any
       const tool = (j.content || []).find((b: any) => b.type === "tool_use" && b.name === "verdict");
-      if (!tool || typeof tool.input?.pass !== "boolean") return null;
-      return { veto: tool.input.pass === false, reason: String(tool.input.reason || "").slice(0, 160) };
+      const pass = readBool(tool?.input?.pass);
+      if (pass === null) return null;
+      return { veto: pass === false, reason: String(tool.input.reason || "").slice(0, 160) };
     } catch {
       return null;
     }
@@ -6487,10 +6512,11 @@ async function handleJudgePost(req: Request): Promise<Response> {
     const j = await res.json() as any;
     // deno-lint-ignore no-explicit-any
     const tool = (j.content || []).find((b: any) => b.type === "tool_use" && b.name === "verdict");
-    if (!tool || typeof tool.input?.pass !== "boolean") {
+    const pass = readBool(tool?.input?.pass);
+    if (pass === null) {
       return jsonError(req, 502, "Judge returned no verdict.");
     }
-    return jsonResponse(req, 200, { pass: tool.input.pass, reason: String(tool.input.reason || "").slice(0, 200), model });
+    return jsonResponse(req, 200, { pass, reason: String(tool.input.reason || "").slice(0, 200), model });
   } catch (e) {
     return jsonError(req, 502, "Judge error: " + (e instanceof Error ? e.message : String(e)));
   }
@@ -8161,10 +8187,12 @@ async function handleChatPost(req: Request): Promise<Response> {
                     },
                     line: {
                       type: "string",
-                      description: "the single line to show when speak is true (plain speech; may carry {{reply:…}}/{{action:…}} tokens where your rules allow them)",
+                      description: "the single line to show when speak is true (plain speech; may carry {{reply:…}}/{{action:…}} tokens where your rules allow them); an empty string when speak is false",
                     },
                   },
-                  required: ["speak"],
+                  // both required: with strict tool use a hold writes line ""
+                  // rather than skipping it, and a speak can't leave it out
+                  required: ["speak", "line"],
                 },
               }],
               tool_choice: { type: "tool", name: "beat_line" },
@@ -8177,16 +8205,15 @@ async function handleChatPost(req: Request): Promise<Response> {
             const blocks = Array.isArray(msg.content) ? msg.content : [];
             // deno-lint-ignore no-explicit-any
             const tu = blocks.find((b: any) => b.type === "tool_use" && b.name === "beat_line");
-            if (tu && tu.input && typeof tu.input === "object") {
-              sp = (tu.input as Record<string, unknown>).speak === true;
-              const l = (tu.input as Record<string, unknown>).line;
-              tx = typeof l === "string" ? l.trim() : "";
-            }
+            const read = readBeatLine(tu?.input);
+            sp = read.speak;
+            tx = read.line;
             raw = {
               ok: true, stop: msg.stop_reason ?? null, tool: !!tu,
-              speak: tu?.input?.speak ?? null,
+              speak: typeof tu?.input?.speak === "boolean" ? tu.input.speak : (tu?.input?.speak === undefined ? null : typeof tu.input.speak),
               line: tx ? maskContacts(tx).slice(0, 200) : "",
               out: msg.usage?.output_tokens ?? null,
+              ...(read.misfiled ? { misfiled: Object.keys(tu?.input || {}).slice(0, 6) } : {}),
             };
           } else {
             raw = { ok: false, status: res.status };
@@ -9250,9 +9277,9 @@ async function handleReengage(req: Request): Promise<Response> {
             type: "object",
             properties: {
               speak: { type: "boolean", description: "true = show the line; false = hold, show nothing" },
-              line: { type: "string", description: "the single plain-text line (max 30 words) when speak is true" },
+              line: { type: "string", description: "the single plain-text line (max 30 words) when speak is true; an empty string when speak is false" },
             },
-            required: ["speak"],
+            required: ["speak", "line"],
           },
         }],
         tool_choice: { type: "tool", name: "beat_line" },
@@ -9267,10 +9294,10 @@ async function handleReengage(req: Request): Promise<Response> {
     const tu = blocks.find((b: any) => b.type === "tool_use" && b.name === "beat_line");
     let speak = false;
     let text = "";
-    if (tu && tu.input && typeof tu.input === "object") {
-      speak = (tu.input as Record<string, unknown>).speak === true;
-      const l = (tu.input as Record<string, unknown>).line;
-      text = typeof l === "string" ? l : "";
+    {
+      const read = readBeatLine(tu?.input);
+      speak = read.speak;
+      text = read.line;
     }
     text = stripPlumbing(text).replace(/^["'\s]+|["'\s]+$/g, "").slice(0, 240);
     // A deliberate hold: nothing new to say. Distinct from the null fallback so
