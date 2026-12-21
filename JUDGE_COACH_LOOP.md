@@ -369,9 +369,38 @@ The 8 strict-off nudges held none either: `readBeatLine` alone recovered
 every line. Each strict call is about 30–150 ms slower. End to end, that is smaller than
 the API's own variance from minute to minute. Strict stays on.
 
-**Still open: later check-ins repeat themselves.** `beat-later-checkin-no-repeat`
-(third check-in after two lines about the Loden) failed its judge check on
-six of the eight deploys before this fix too, so this is not caused by it.
-Replayed six times after the fix, three lines raised something new (wool
-care) and three described the Loden's dye in lamplight again. That is a
-drafting problem, not a silence problem, and it needs its own fix.
+**Later check-ins that repeated themselves (fixed the same day).** Once the
+lines stopped being dropped, a different weakness showed:
+`beat-later-checkin-no-repeat` (a third check-in after two lines about the
+Loden) failed its judge check on six of the eight deploys before the fix, and
+three of six replays described the Loden's look again ("its alder-bark dye
+looks richest in lamplight").
+
+The cause was a broken promise. ENGAGEMENT & PACING tells the model "the house
+tracks your spent subjects… the beat brief marks them". For a signed-in patron
+`crossSurfaceRecall` does. An anonymous visitor's in-panel check-ins got only
+a one-line pointer to the vary-the-door rule, and that rule's first two doors
+(a fact about the thing, a picture of it in their home) are both about the
+same thing.
+
+`spentDoorsNote` (beats.ts) now marks them on check-in #2 and later when
+there is no cross-surface note. It quotes the concierge's own lines since the
+shopper last spoke (the last four, 160 characters each, widget tokens
+dropped) and says a new adjective or setting for the same thing is the same
+door. It names the different doors that may still be about it: care, what
+arrives with it, who makes it, delivery. It needs no product list, so it
+works on any stamped site.
+
+The first version ended "…or hold", and the drafter held 11 of 12 replays,
+though the coach had named a fresh door (wool care) in nearly every one. The
+note now says spent subjects are not a reason to go quiet, and has no hold
+exit of its own. Replayed live:
+
+| `beat-later-checkin-no-repeat`, 3rd check-in | Spoke | Re-described the Loden |
+| --- | --- | --- |
+| Before | 6 of 6 | 3 of 6 |
+| Note with a hold exit | 1 of 12 | 0 of 12 |
+| Note without one (kept) | 12 of 12 | 0 of 12 (all opened care; one first named the dye's source) |
+
+`beat-pending-question-no-reask` (check-in #2) spoke 8 of 8 with it, with no
+question mark and a new door each time.
