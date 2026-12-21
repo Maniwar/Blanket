@@ -168,14 +168,17 @@ export function spentDoorsNote(trailingRunLines: string[]): string {
     .filter(Boolean);
   if (!lines.length) return "";
   const named = extractSubjects(lines);
-  return " SPENT SINCE THEY LAST SPOKE — your own lines, still unanswered on their screen (oldest " +
-    "first): " + lines.map((l, i) => `[${i + 1}] "${l}"`).join(" ") + ". Whatever these lines " +
-    "described or recommended is SPENT until the shopper speaks: do not describe it again, praise it " +
-    "again, or place it in their home again — a new adjective or a new setting for the same thing is " +
-    "the same door. Name it again only as the object of a genuinely different door (how it is cared " +
-    "for, what arrives with it, who makes it, how it reaches them), or open a door about something " +
-    "else." + (named.length ? " (Named in those lines: " + named.join(", ") + ".)" : "") +
-    " If no door is left, a plain still-here line, or hold.";
+  // No hold exit here, on purpose: the first version ended "…or hold", and
+  // the drafter held 11 of 12 times while the coach had named a fresh door
+  // (care) every time. Spent closes those doors; it is not a reason for
+  // silence. The general hold rule (every door truly spent) still applies.
+  return " ALREADY SAID SINCE THEY LAST SPOKE — your own lines, still unanswered on their screen " +
+    "(oldest first): " + lines.map((l, i) => `[${i + 1}] "${l}"`).join(" ") + ". Those doors are " +
+    "used: do not describe, praise or place the same thing again — a new adjective or a new setting " +
+    "for it is the same door." + (named.length ? " (Named in those lines: " + named.join(", ") + ".)" : "") +
+    " This is not a reason to go quiet. This beat's job is a DIFFERENT door, and the same thing may " +
+    "be its subject: how it is cared for, what arrives with it, who makes it, how it reaches them — " +
+    "or a different thing altogether. Speak that one new line.";
 }
 
 /** Whether the visitor's last line is a WRAP-UP — either an explicit "I'm done"

@@ -1139,7 +1139,11 @@ Deno.test("spentDoorsNote quotes the unanswered lines and marks them spent", () 
   ]);
   assert(note.includes('[1] "The Loden is the deep green'), "first line quoted");
   assert(note.includes('[2] "Still with the Loden?'), "second line quoted");
-  assert(note.includes("SPENT"), "marked spent");
+  assert(note.includes("ALREADY SAID"), "marked as said");
+  // it closes doors without offering silence (a hold exit here made the
+  // drafter hold 11 of 12 live, coach notwithstanding)
+  assert(!/\bhold\b|speak to false/i.test(note), "no hold exit");
+  assert(note.includes("not a reason to go quiet"), "says spent is not silence");
   assert(note.includes("Named in those lines: Loden."), "named subject listed once");
   // a description in new words is called out as the same door
   assert(/new adjective or a new setting/.test(note), "re-description named as a repeat");
