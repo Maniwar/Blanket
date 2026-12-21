@@ -1296,3 +1296,82 @@ export function stripBareToolLines(t: string): string {
   if (!t || !BARE_TOOL_LINE_TEST.test(t)) return t;
   return t.replace(BARE_TOOL_LINE_ALL, "").replace(/\n{3,}/g, "\n\n").trim();
 }
+
+// ── The coach, folded into the draft ─────────────────────────────────────────
+// The sales-strategist coach used to be its own model call: read the situation,
+// name the play, hand it to the drafter as a private brief, and only then let
+// the drafter write. That was a second full round trip on every reach-out —
+// ~1.1 s of the ~3.9 s a proactive line took to land (measured 21 Dec 2026).
+//
+// Folded in, the play becomes the FIRST three fields of the beat_line tool the
+// drafter already has to call. The model fills them before it reaches `speak`
+// and `line`, so it still names the play first and then writes to it, just in
+// the same call. The three fields have the same names and limits the coach's
+// own tool had, so the audit row's `coaching` object reads exactly as before.
+export const BEAT_PLAY_FIELDS = ["move", "tactic", "avoid"] as const;
+
+const BEAT_PLAY_PROPS = {
+  move: {
+    type: "string",
+    description:
+      "PRIVATE, never shown: the single best move to make now, named in the house's own selling vocabulary (<=16 words). Decide this first.",
+  },
+  tactic: {
+    type: "string",
+    description:
+      "PRIVATE, never shown: one concrete tactic for THIS patron and moment — grounded in their register/history/stage (<=32 words)",
+  },
+  avoid: {
+    type: "string",
+    description: "PRIVATE, never shown: the one thing NOT to do here (<=16 words)",
+  },
+};
+
+/** The beat_line tool's input schema. With `withPlay`, the coach's three
+ *  private fields come FIRST and are required, so the play is decided before
+ *  the line is written. Without it, the schema is the plain speak/line pair. */
+export function beatLineSchema(opts: {
+  withPlay: boolean;
+  speakDescription: string;
+  lineDescription: string;
+}): Record<string, unknown> {
+  const speakLine = {
+    speak: { type: "boolean", description: opts.speakDescription },
+    line: { type: "string", description: opts.lineDescription },
+  };
+  return opts.withPlay
+    ? {
+      type: "object",
+      properties: { ...BEAT_PLAY_PROPS, ...speakLine },
+      required: [...BEAT_PLAY_FIELDS, "speak"],
+    }
+    : { type: "object", properties: speakLine, required: ["speak"] };
+}
+
+/** The play the drafter wrote into beat_line, cleaned the way the separate
+ *  coach's note was (one line each, 220 chars max). Null when there is none,
+ *  so an audit row never claims coaching that did not happen. */
+export function readBeatPlay(input: unknown): { move: string; tactic: string; avoid: string } | null {
+  if (!input || typeof input !== "object") return null;
+  const inp = input as Record<string, unknown>;
+  const s = (v: unknown) => (typeof v === "string" ? v : "").replace(/\s+/g, " ").trim().slice(0, 220);
+  const move = s(inp.move), tactic = s(inp.tactic), avoid = s(inp.avoid);
+  if (!move && !tactic) return null;
+  return { move, tactic, avoid };
+}
+
+/** Which coach a beat gets. "off": the merchant turned coaching off
+ *  (outreach.beatCoach false). "separate": the old two-call path, kept for
+ *  when a dedicated coach model is pinned or the merchant sets
+ *  outreach.coachSeparate to compare against it. "inline", the default: the
+ *  play rides the draft call. */
+export function beatCoachMode(
+  outreach: Record<string, unknown> | null | undefined,
+  pinnedCoachModel = "",
+): "off" | "separate" | "inline" {
+  if (outreach?.beatCoach === false) return "off";
+  if (outreach?.coachSeparate === true || (typeof pinnedCoachModel === "string" && pinnedCoachModel.trim())) {
+    return "separate";
+  }
+  return "inline";
+}

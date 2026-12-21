@@ -68,6 +68,9 @@ import {
   stripRetiredBetas,
   hasBareToolLine,
   stripBareToolLines,
+  beatLineSchema,
+  readBeatPlay,
+  beatCoachMode,
 } from "./beats.ts";
 
 // Editable built-in bases. The admin can override each via a concierge_config key
@@ -4778,21 +4781,32 @@ async function judgeBeatLine(
 // price posture, or scope forbid. The judge still reviews whatever it inspires.
 // Fail-OPEN: any error/timeout returns null and the line drafts un-coached.
 // Admin toggle: Engagement → House rules → outreach.beatCoach (default ON).
-const BEAT_COACH_TASK =
-  "PAUSE before any line is written and put on your other hat: you are the house's master sales " +
-  "strategist — a private second brain coaching the concierge, never the voice the shopper hears. " +
+// The strategist's standing brief, shared by both ways the coach can run so
+// the two can never drift apart: as its own call (BEAT_COACH_TASK) or folded
+// into the draft (BEAT_COACH_INLINE_TASK, the default — see beatCoachMode).
+const BEAT_COACH_CORE =
   "Read EVERYTHING above: the house's selling method, the assertiveness dial, this patron's register " +
   "and client book, the stage of the sale, and the whole conversation. Then name the single best play " +
   "for THIS exact moment. Be specific to THIS person and THIS beat — not generic sales advice. Stay " +
   "strictly inside the house's honesty rules, price posture, and scope: never coach a discount, a claim, " +
-  "or a pressure the house forbids. You are briefing the concierge who will write the line, not writing " +
-  "it. TWO STANDING RULES the house holds and you must not invert: (1) a partner or spouse the shopper " +
+  "or a pressure the house forbids. TWO STANDING RULES the house holds and you must not invert: (1) a partner or spouse the shopper " +
   "mentions is a REASON they'll buy, never a GATE — 'I need to ask my wife' / 'we'll think about it' is " +
   "a STALL to move past with momentum (hold their number, leave one warm thread), NOT a checkpoint. NEVER " +
   "coach 'confirm spousal alignment before the register', or make a second person's sign-off a condition " +
   "of selling — that stalls the sale the house wants. (2) Do not loop in discovery: once you've learned " +
   "enough to recommend, coach the RECOMMEND, the SHOW (one vivid TRUE picture), or the ADVANCE — one real " +
-  "move that carries the sale forward — not another qualifying question. Reply with one coach_note tool call.";
+  "move that carries the sale forward — not another qualifying question.";
+const BEAT_COACH_TASK =
+  "PAUSE before any line is written and put on your other hat: you are the house's master sales " +
+  "strategist — a private second brain coaching the concierge, never the voice the shopper hears. " +
+  BEAT_COACH_CORE + " You are briefing the concierge who will write the line, not writing it. " +
+  "Reply with one coach_note tool call.";
+const BEAT_COACH_INLINE_TASK =
+  "[STRATEGY FIRST — before you write this line, put on your other hat for a moment: you are the " +
+  "house's master sales strategist, thinking privately, never the voice the shopper hears.] " +
+  BEAT_COACH_CORE + " Write that play into beat_line's move, tactic and avoid fields FIRST. They are " +
+  "private: the shopper never sees them. THEN write the line that carries out the play, or hold if the " +
+  "best play is silence. The line acts on the play; it never quotes, names or hints at it.";
 
 async function coachBeatLine(
   apiKey: string,
@@ -4877,6 +4891,21 @@ async function coachBeatLine(
   } catch {
     return null;
   }
+}
+
+// The folded-in coach only steers the line if the model writes the play
+// BEFORE the line — the schema asks for that order, and a tool call's input
+// keeps the order it was written in. If a model ever writes the line first,
+// the play was decided after the fact: still a fine audit note, but no longer
+// coaching. Say so in the function log rather than trust it silently.
+function warnPlayAfterLine(input: unknown, kind: string): void {
+  try {
+    const keys = Object.keys((input ?? {}) as Record<string, unknown>);
+    const iLine = keys.indexOf("line"), iMove = keys.indexOf("move");
+    if (iLine !== -1 && (iMove === -1 || iMove > iLine)) {
+      console.log(JSON.stringify({ beat: "play_after_line", kind, order: keys.join(",") }));
+    }
+  } catch { /* diagnostics never break a beat */ }
 }
 
 // Render the coach's brief as a private system block the drafter acts on but must
@@ -8063,32 +8092,39 @@ async function handleChatPost(req: Request): Promise<Response> {
             `concierge_actions?select=payload&action=eq.beat_veto&payload->>kind=eq.${vetoKind}&order=created_at.desc&limit=3`),
         ])).catch(() => [null, null] as const);
         const judgeGroundingP = judgeGroundingFacts(customer).catch(() => "");
-        // The sales-strategist coach: a second brain that briefs the draft BEFORE
-        // it's written (default ON; Engagement → House rules turns it off). It
-        // reuses the drafter's full system (so it's grounded in the same house
-        // context and reuses the cached prefix) and appends its read as a private
-        // STRATEGY block the drafter acts on but never quotes. Fail-open — no
-        // coaching just means the line drafts as it did before. The judge below
-        // still reviews whatever it inspires.
+        // The sales-strategist coach: a second brain that names the play BEFORE
+        // the line is written (default ON; Engagement → House rules turns it
+        // off). By default it rides the draft call itself: the strategist's
+        // brief joins the drafter's system, and the play is the first three
+        // fields of beat_line, so it is decided first and costs no extra round
+        // trip (~1.1 s saved, measured). With outreach.coachSeparate, or a
+        // pinned coach model, it runs as its own call first, as it used to.
+        // Fail-open either way — no coaching just means the line drafts as it
+        // did before. The judge below still reviews whatever it inspires.
         let coaching: { move: string; tactic: string; avoid: string } | null = null;
+        const coachMode = beatCoachMode(data.config?.outreach as Record<string, unknown> | undefined, BEAT_COACH_MODEL);
         try {
-          const oc = data.config?.outreach as Record<string, unknown> | undefined;
-          if (oc?.beatCoach !== false) {
+          if (coachMode !== "off") {
             // House outcomes + THIS customer's NPS history (empty when thin) —
-            // the two signals the drafter never sees. See COACH.md §5, NPS.md §5.
+            // the two signals the conversation itself never shows. See COACH.md
+            // §5, NPS.md §5.
             const [learningPart, npsPart] = await Promise.all([
               beatLearningBlock(data.config),
               npsCoachBrief(customer?.id),
             ]);
             const learning = learningPart + npsPart;
             clock.mark("coach_prep");
-            coaching = await coachBeatLine(apiKey, model, system, validated.messages, learning,
-              { sessionKey: validated.sessionKey });
-            const block = coachingBlock(coaching);
-            if (block) system.push({ type: "text", text: block });
+            if (coachMode === "separate") {
+              coaching = await coachBeatLine(apiKey, model, system, validated.messages, learning,
+                { sessionKey: validated.sessionKey });
+              const block = coachingBlock(coaching);
+              if (block) system.push({ type: "text", text: block });
+              clock.mark("coach");
+            } else {
+              system.push({ type: "text", text: BEAT_COACH_INLINE_TASK + (learning ? "\n\n" + learning : "") });
+            }
           }
         } catch { /* coach is advisory; never blocks the beat */ }
-        clock.mark("coach");
         // The judge's memory (JUDGE_COACH_LOOP.md §5): recent blocked drafts —
         // this conversation's, plus the house's latest for this beat kind —
         // ride the drafter's context so a killed shape is never drafted twice.
@@ -8124,9 +8160,13 @@ async function handleChatPost(req: Request): Promise<Response> {
           }
         } catch { /* teaching is advisory */ }
         clock.mark("vetoes");
-        const draftOnce = async (extraSys: string | null): Promise<{ speak: boolean; text: string }> => {
+        const playInline = coachMode === "inline";
+        const draftOnce = async (extraSys: string | null): Promise<{
+          speak: boolean; text: string; play: { move: string; tactic: string; avoid: string } | null;
+        }> => {
           let sp = false;
           let tx = "";
+          let pl: { move: string; tactic: string; avoid: string } | null = null;
           try {
           const res = await messagesFetch({
             method: "POST",
@@ -8137,29 +8177,24 @@ async function handleChatPost(req: Request): Promise<Response> {
               "content-type": "application/json",
             },
             body: JSON.stringify({
-              model, max_tokens: Math.min(maxTokens, 400),
+              // the play's three short fields need room of their own, or a
+              // long play would cut the line off mid-sentence
+              model, max_tokens: Math.min(maxTokens, 400) + (playInline ? 200 : 0),
               system: extraSys ? [...system, { type: "text", text: extraSys }] : system,
               messages: validated.messages,
               tools: [{
                 name: "beat_line",
                 description:
-                  "Deliver this proactive beat: speak one warm, plain line, or hold (stay silent). " +
+                  (playInline ? "Name the play first (move, tactic, avoid — private), then deliver this proactive beat: " :
+                    "Deliver this proactive beat: ") +
+                  "speak one warm, plain line, or hold (stay silent). " +
                   "Silence is for when there is truly NOTHING new and true left — when in doubt " +
                   "between a modest true line and silence, speak the modest line.",
-                input_schema: {
-                  type: "object",
-                  properties: {
-                    speak: {
-                      type: "boolean",
-                      description: "true = show the line to the shopper; false = hold, show nothing",
-                    },
-                    line: {
-                      type: "string",
-                      description: "the single line to show when speak is true (plain speech; may carry {{reply:…}}/{{action:…}} tokens where your rules allow them)",
-                    },
-                  },
-                  required: ["speak"],
-                },
+                input_schema: beatLineSchema({
+                  withPlay: playInline,
+                  speakDescription: "true = show the line to the shopper; false = hold, show nothing",
+                  lineDescription: "the single line to show when speak is true (plain speech; may carry {{reply:…}}/{{action:…}} tokens where your rules allow them)",
+                }),
               }],
               tool_choice: { type: "tool", name: "beat_line" },
             }),
@@ -8175,6 +8210,10 @@ async function handleChatPost(req: Request): Promise<Response> {
               sp = (tu.input as Record<string, unknown>).speak === true;
               const l = (tu.input as Record<string, unknown>).line;
               tx = typeof l === "string" ? l.trim() : "";
+              if (playInline) {
+                pl = readBeatPlay(tu.input);
+                warnPlayAfterLine(tu.input, isNudge ? "nudge" : "opener");
+              }
             }
           }
           } catch { /* fall through to hold */ }
@@ -8183,7 +8222,7 @@ async function handleChatPost(req: Request): Promise<Response> {
           // engagement_base override in the wild may still instruct "[HOLD]".
           tx = stripPlumbing(tx).replace(/\s*\[hold\]\.?\s*$/i, "").trim();
           if (/^\W*hold\W*$/i.test(tx)) { sp = false; tx = ""; }
-          return { speak: sp, text: tx };
+          return { speak: sp, text: tx, play: pl };
         };
         // The merchant's pause switch (JUDGE_COACH_LOOP.md §6): a paused kind
         // holds before any drafting spend, and the hold is marked so the tab
@@ -8195,7 +8234,11 @@ async function handleChatPost(req: Request): Promise<Response> {
           beatKindPaused = Array.isArray(pk) && pk.includes(isNudge ? "nudge" : "opener");
         } catch { /* a broken config never blocks the beat */ }
         if (beatKindPaused) { speak = false; text = ""; }
-        else ({ speak, text } = await draftOnce(null));
+        else {
+          const first = await draftOnce(null);
+          ({ speak, text } = first);
+          if (first.play) coaching = first.play;
+        }
         clock.mark("draft");
         const held = !speak || text.length === 0;
         // The reach-out judge: a spoken line is reviewed before it ships
@@ -8262,6 +8305,9 @@ async function handleChatPost(req: Request): Promise<Response> {
                   `Reason: ${firstKill.reason.slice(0, 200)}\n` +
                   "Draft ONE different line that fully avoids this defect — or hold. Never mention the review.");
                 redrafted = true;
+                // the audit's coaching is the play behind the line that was
+                // finally decided, so a redraft's own play replaces the first
+                if (second.play) coaching = second.play;
                 if (second.speak && second.text) {
                   const v2 = await judgeBeatLine(apiKey, second.text, jk, rules, recentU, beatFacts, floor, jvotes,
                     { sessionKey: validated.sessionKey });
@@ -9197,48 +9243,54 @@ async function handleReengage(req: Request): Promise<Response> {
         "{{tokens}}, no greeting boilerplate. Just the line." + SECTION_PRIVACY + bubbleVoice + houseClause +
         repeatGuard + bubbleBrief + beatNotesClause(data.config);
     }
-    // The sales-strategist coach briefs the bubble draft too (default ON; same
-    // Engagement → House rules toggle). Reuses this bubble's full sys as context
-    // and appends a private STRATEGY block. Fail-open. The judge still reviews.
+    // The sales-strategist coach names the bubble's play too (default ON; same
+    // Engagement → House rules toggle). By default the play rides the draft
+    // call as beat_line's first three fields; outreach.coachSeparate (or a
+    // pinned coach model) runs it as its own call first, as it used to.
+    // Fail-open. The judge still reviews.
     let coaching: { move: string; tactic: string; avoid: string } | null = null;
     // the judge's house notes are read alongside the coach, not after the draft
     const bubbleGroundingP = judgeGroundingFacts(customer).catch(() => "");
     clock.mark("preamble");
+    const coachMode = beatCoachMode(data.config?.outreach as Record<string, unknown> | undefined, BEAT_COACH_MODEL);
     try {
-      const oc = data.config?.outreach as Record<string, unknown> | undefined;
-      if (oc?.beatCoach !== false) {
+      if (coachMode !== "off") {
         const [learningPart, npsPart] = await Promise.all([
           beatLearningBlock(data.config),
           npsCoachBrief(customer?.id),
         ]);
         const learning = learningPart + npsPart;
         clock.mark("coach_prep");
-        coaching = await coachBeatLine(apiKey, model, sys, [{ role: "user", content: "Write the line now." }], learning,
-          { sessionKey });
-        sys += coachingBlock(coaching);
+        if (coachMode === "separate") {
+          coaching = await coachBeatLine(apiKey, model, sys, [{ role: "user", content: "Write the line now." }], learning,
+            { sessionKey });
+          sys += coachingBlock(coaching);
+          clock.mark("coach");
+        } else {
+          sys += "\n\n" + BEAT_COACH_INLINE_TASK + (learning ? "\n\n" + learning : "");
+        }
       }
     } catch { /* coach is advisory; never blocks the bubble */ }
-    clock.mark("coach");
+    const playInline = coachMode === "inline";
     const started = Date.now();
     const res = await llmFetch("reengage", {
       method: "POST",
       headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({
-        model, max_tokens: 160, system: sys,
+        model, max_tokens: 160 + (playInline ? 200 : 0), system: sys,
         messages: [{ role: "user", content: "Write the line now." }],
         tools: [{
           name: "beat_line",
           description:
-            "Deliver this outreach: speak the one line, or hold (show nothing). Silence is for when " +
+            (playInline ? "Name the play first (move, tactic, avoid — private), then deliver this outreach: " :
+              "Deliver this outreach: ") +
+            "speak the one line, or hold (show nothing). Silence is for when " +
             "there is truly NOTHING new and true left to offer.",
-          input_schema: {
-            type: "object",
-            properties: {
-              speak: { type: "boolean", description: "true = show the line; false = hold, show nothing" },
-              line: { type: "string", description: "the single plain-text line (max 30 words) when speak is true" },
-            },
-            required: ["speak"],
-          },
+          input_schema: beatLineSchema({
+            withPlay: playInline,
+            speakDescription: "true = show the line; false = hold, show nothing",
+            lineDescription: "the single plain-text line (max 30 words) when speak is true",
+          }),
         }],
         tool_choice: { type: "tool", name: "beat_line" },
       }),
@@ -9256,6 +9308,10 @@ async function handleReengage(req: Request): Promise<Response> {
       speak = (tu.input as Record<string, unknown>).speak === true;
       const l = (tu.input as Record<string, unknown>).line;
       text = typeof l === "string" ? l : "";
+      if (playInline) {
+        coaching = readBeatPlay(tu.input) ?? coaching;
+        warnPlayAfterLine(tu.input, "bubble");
+      }
     }
     text = stripPlumbing(text).replace(/^["'\s]+|["'\s]+$/g, "").slice(0, 240);
     // A deliberate hold: nothing new to say. Distinct from the null fallback so
