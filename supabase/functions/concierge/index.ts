@@ -66,6 +66,8 @@ import {
   tallyJudgeVotes,
   adaptRequestForModel,
   stripRetiredBetas,
+  hasBareToolLine,
+  stripBareToolLines,
 } from "./beats.ts";
 
 // Editable built-in bases. The admin can override each via a concierge_config key
@@ -1533,11 +1535,33 @@ async function bookingContextBlock(config: unknown,
   customer: Customer | null, sessionKey: string | null): Promise<string> {
   if (!bookingsEnabled(config)) return "";
   try {
-    const locs = await pgSelect<{ id: number; title: string; timezone: string }>(
-      `concierge_locations?select=id,title,timezone&enabled=eq.true&order=sort_order`);
+    // Four independent reads, issued together. They ran one after another —
+    // locations, then hours, then the next visit, then callbacks — and on a
+    // proactive beat that chain was the slowest non-model stage (~0.5-0.8 s,
+    // measured). Only the FORMATTING below needs the locations; the queries
+    // never did. Same rows, same output, one round trip.
+    const who = customer
+      ? `customer_id=eq.${encodeURIComponent(customer.id)}`
+      : sessionKey ? `session_key=eq.${encodeURIComponent(sessionKey)}` : "";
+    const since = new Date(Date.now() - 14 * 86400000).toISOString();
+    const [locs, hours, apptRows, cbRows] = await Promise.all([
+      pgSelect<{ id: number; title: string; timezone: string }>(
+        `concierge_locations?select=id,title,timezone&enabled=eq.true&order=sort_order`),
+      pgSelect<{ location_id: number; dow: number; open_min: number; close_min: number }>(
+        `concierge_business_hours?select=location_id,dow,open_min,close_min&order=dow,open_min`),
+      who
+        ? pgSelect<{ starts_at: string; status: string; type_id: number | null; location_id: number | null }>(
+          `concierge_appointments?select=starts_at,status,type_id,location_id&${who}` +
+          `&kind=eq.appointment&status=in.(requested,booked)&starts_at=gt.now&order=starts_at&limit=1`)
+        : Promise.resolve(null),
+      who
+        ? pgSelect<{ id: number; status: string; window_pref: string | null; created_at: string; updated_at: string }>(
+          `concierge_appointments?select=id,status,window_pref,created_at,updated_at&${who}` +
+          `&kind=eq.callback&qa=eq.false&created_at=gt.${since}&order=created_at.desc&limit=2`)
+          .catch(() => null)
+        : Promise.resolve(null),
+    ]);
     if (!locs || locs.length === 0) return "";
-    const hours = await pgSelect<{ location_id: number; dow: number; open_min: number; close_min: number }>(
-      `concierge_business_hours?select=location_id,dow,open_min,close_min&order=dow,open_min`);
     if (!hours || hours.length === 0) return "";
     const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -1560,13 +1584,8 @@ async function bookingContextBlock(config: unknown,
     }
     if (!lines.length) return "";
     let upcoming = "";
-    if (customer || sessionKey) {
-      const who = customer
-        ? `customer_id=eq.${encodeURIComponent(customer.id)}`
-        : `session_key=eq.${encodeURIComponent(sessionKey!)}`;
-      const appts = await pgSelect<{ starts_at: string; status: string; type_id: number | null; location_id: number | null }>(
-        `concierge_appointments?select=starts_at,status,type_id,location_id&${who}` +
-        `&kind=eq.appointment&status=in.(requested,booked)&starts_at=gt.now&order=starts_at&limit=1`);
+    if (who) {
+      const appts = apptRows;
       if (appts && appts[0]) {
         const a = appts[0];
         const loc = locs.find((l) => l.id === a.location_id);
@@ -1587,10 +1606,7 @@ async function bookingContextBlock(config: unknown,
       // (the tool must return ok before any promise). No names or admin
       // identities ride the prompt — status and timing only.
       try {
-        const since = new Date(Date.now() - 14 * 86400000).toISOString();
-        const cbs = await pgSelect<{ id: number; status: string; window_pref: string | null; created_at: string; updated_at: string }>(
-          `concierge_appointments?select=id,status,window_pref,created_at,updated_at&${who}` +
-          `&kind=eq.callback&qa=eq.false&created_at=gt.${since}&order=created_at.desc&limit=2`);
+        const cbs = cbRows;
         if (cbs && cbs.length) {
           const fmtT = (iso: string) => {
             try {
@@ -4384,8 +4400,8 @@ function sseFrame(obj: unknown): Uint8Array {
 function stripPlumbing(t: string): string {
   if (!t) return t;
   if (t.indexOf("<function_calls") < 0 && t.indexOf("<invoke") < 0 &&
-      t.indexOf("{{") < 0) return t;
-  return t
+      t.indexOf("{{") < 0 && !hasBareToolLine(t)) return t;
+  return stripBareToolLines(t)
     .replace(/<function_calls>[\s\S]*?<\/function_calls>/gi, "")
     .replace(/<function_calls>[\s\S]*$/i, "")
     .replace(/<\/?(function_calls|invoke|parameter)(\s[^>]*)?>/gi, "")
@@ -8021,10 +8037,15 @@ async function handleChatPost(req: Request): Promise<Response> {
   //    used to slip regex scrubbing into the transcript). ──
   clock.mark("pre_branch");
   if (isNudge || isOpener) {
+    // Did the visitor leave before this line landed? A proactive line takes
+    // seconds to write, and closing the panel mid-beat is the ordinary way to
+    // close it. Set when the stream is cancelled, or when a write is refused.
+    let visitorLeft = false;
     const stream = new ReadableStream<Uint8Array>({
+      cancel() { visitorLeft = true; },
       async start(controller) {
         const send = (obj: unknown) => {
-          try { controller.enqueue(sseFrame(obj)); } catch { /* gone */ }
+          try { controller.enqueue(sseFrame(obj)); } catch { visitorLeft = true; }
         };
         let text = "";
         let speak = false;
@@ -8282,7 +8303,18 @@ async function handleChatPost(req: Request): Promise<Response> {
           } catch { /* skip audit */ }
         } else {
           for (const piece of chunked(text)) send({ t: piece });
-          try {
+          // Let the write settle, then ask whether anyone received it. A line the
+          // visitor never saw was being written to the transcript as SAID and —
+          // worse — marking its decided action spent for 24 hours, so the house
+          // would not offer that thing again to someone who never heard it.
+          // (Seen live: "connection closed before message completed" logged
+          // milliseconds after the line was saved.) The visitor is not waiting
+          // on this pause: their line, if they are there, is already on screen.
+          await new Promise((r) => setTimeout(r, 60));
+          if (visitorLeft || req.signal?.aborted) {
+            console.log(JSON.stringify({ beat: "unseen", kind: isNudge ? "nudge" : "opener",
+              ms: Date.now() - startedAt, note: "visitor left before the line landed — not logged, action not spent" }));
+          } else try {
             const cid = await conversationPromise;
             const meta = await logAssistantTurn(cid, text, model, Date.now() - startedAt);
             if (meta) { try { controller.enqueue(encoder.encode(`data: ${meta}\n\n`)); } catch { /* gone */ } }

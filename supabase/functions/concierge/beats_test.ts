@@ -19,6 +19,7 @@ import {
   extractPageChunks,
   adaptRequestForModel,
   stripRetiredBetas,
+  stripBareToolLines,
   safeWatchUrl,
   DEFAULT_PROPOSAL_REST_HOURS,
   extractSubjects,
@@ -976,4 +977,25 @@ Deno.test("stripRetiredBetas removes only the GA prompt-caching beta", () => {
   assertEq(stripRetiredBetas("prompt-caching-2024-07-31"), null, "sole beta -> no header");
   assertEq(stripRetiredBetas("prompt-caching-2024-07-31, server-side-fallback-2026-07-01"), "server-side-fallback-2026-07-01", "others kept");
   assertEq(stripRetiredBetas(null), null, "absent");
+});
+
+Deno.test("stripBareToolLines removes a tool the model named instead of calling", () => {
+  const live = "I'll connect you with someone now.\n\nrequest_handoff\n\nA person has this ticket and will follow up with you shortly.";
+  const out = stripBareToolLines(live);
+  assert(!out.includes("request_handoff"), `tool name survived: ${out}`);
+  assert(out.startsWith("I'll connect you with someone now."), "first sentence kept");
+  assert(out.endsWith("follow up with you shortly."), "last sentence kept");
+  assert(!/\n{3,}/.test(out), "no gap left behind");
+  // backticked / called forms on their own line go too
+  assertEq(stripBareToolLines("Done.\n`recall_context()`"), "Done.", "backticked call");
+});
+
+Deno.test("stripBareToolLines never touches real copy", () => {
+  // a snake_case word inside a sentence is prose, not a leak
+  const inline = "Your order reference is gift_card for now.";
+  assertEq(stripBareToolLines(inline), inline, "inline word kept");
+  // single words on a line, with no underscore, are ordinary text
+  const plain = "Yes.\nAbsolutely\nLine dry it.";
+  assertEq(stripBareToolLines(plain), plain, "plain lines kept");
+  assertEq(stripBareToolLines(""), "", "empty");
 });

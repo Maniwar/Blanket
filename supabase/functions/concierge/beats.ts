@@ -1271,3 +1271,28 @@ export function stripRetiredBetas(beta: string | null | undefined): string | nul
   const kept = beta.split(",").map((b) => b.trim()).filter((b) => b && b !== "prompt-caching-2024-07-31");
   return kept.length ? kept.join(",") : null;
 }
+
+// A line that is nothing but a snake_case identifier is a tool the model NAMED
+// in its reply instead of CALLING. Seen live on 21 Dec 2026, to a shopper who
+// had asked for a person:
+//
+//   I'll connect you with someone now.
+//   request_handoff
+//   A person has this ticket and will follow up with you shortly.
+//
+// The engine already scrubbed function-call XML and {{action:x}} tokens; a bare
+// name on its own line slipped through both. Shopper-facing prose never has a
+// line that is only `word_word` (optionally backticked or with "()"), so
+// removing exactly that line cannot eat real copy. A snake_case word INSIDE a
+// sentence is left alone.
+const BARE_TOOL_LINE_TEST = /^[ \t]*`?[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?:\(\))?`?[ \t]*$/m;
+const BARE_TOOL_LINE_ALL = /^[ \t]*`?[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?:\(\))?`?[ \t]*$/gm;
+
+export function hasBareToolLine(t: string): boolean {
+  return BARE_TOOL_LINE_TEST.test(t || "");
+}
+
+export function stripBareToolLines(t: string): string {
+  if (!t || !BARE_TOOL_LINE_TEST.test(t)) return t;
+  return t.replace(BARE_TOOL_LINE_ALL, "").replace(/\n{3,}/g, "\n\n").trim();
+}
