@@ -21,7 +21,7 @@
 <rect x="300" y="218" width="640" height="90" rx="14" fill="#f3ede1" stroke="#c9a54e" stroke-width="2" />
 <text x="320" y="244" font-size="15" class="t" text-anchor="start" font-weight="700" fill="#8a6d1f">2 · SALES-STRATEGIST COACH</text>
 <text x="320" y="263" font-size="10.6" class="m mono" text-anchor="start" >coachBeatLine(apiKey, model, system, messages) — reuses the drafter’s FULL system</text>
-<text x="320" y="280" font-size="10.2" class="m mono" text-anchor="start" >conversation model · temperature 0.4 · max_tokens 220 · AbortSignal.timeout(5000)</text>
+<text x="320" y="280" font-size="10.2" class="m mono" text-anchor="start" >conversation model · thinking off · max_tokens 220 · AbortSignal.timeout(5000)</text>
 <text x="320" y="297" font-size="10.2" class="m mono" text-anchor="start" >forced tool_choice: coach_note → { move, tactic, avoid } · null on any trouble ⇒ skipped</text>
 <path d="M620.0,308 L620.0,324" stroke="#8a7a5a" stroke-width="1.9" fill="none" marker-end="url(#arr)"/>
 <text x="632.0" y="321" font-size="9.5" class="m" text-anchor="start" >appended as a private [SALES STRATEGIST] block</text>

@@ -192,3 +192,85 @@ daily while tuning?
   last 7 days. Expect the spoke column to rise and the block share to fall
   now that the grounded judge is live; if a legitimate line still gets
   blocked, the *Amend the judge* box on the tab is the pen.
+
+## 11. How long a reach-out takes to land (measured 2026-12-21)
+
+A proactive line is **not streamed**. Each stage waits for the previous one:
+house reads, then the **coach** (tactics), then the **draft** (a forced
+`beat_line` tool call), then the **judge**. The line goes out in one piece
+after the judge passes it, and the widget shows no typing dots until it
+arrives. So from the visitor's side, a reach-out takes as long as the whole
+chain.
+
+**The stage clock.** Every proactive request records where its time went.
+`stageClock()` marks each stage (`auth_ratelimit`, `beat_decision`,
+`booking_edition`, `goal_status`, `system_prompt`, `coach`, `vetoes`, `draft`,
+`judge`, …) and the snapshot goes to three places:
+
+- the beat's SSE stream, as a `{"timing":{"stages":{…},"total_ms":…}}` frame
+  just before `[DONE]` (the widget ignores it today);
+- the beat's audit row: `payload.timing` on `beat_action`, `beat_hold` and
+  `beat_veto` in `concierge_actions`;
+- the re-engagement response (`?reengage=1`), as a `timing` key next to
+  `text`.
+
+A slow beat can be read off the row instead of guessed at:
+
+```sql
+select created_at, action, payload->'timing'->>'total_ms' as total_ms,
+       payload->'timing'->'stages' as stages
+from concierge_actions
+where action in ('beat_action','beat_hold','beat_veto') and payload ? 'timing'
+order by created_at desc limit 20;
+```
+
+**Measured on the reference site.** Warm function, anonymous visitor, `qa-`
+sessions, several runs each:
+
+| | Before (Haiku 4.5, serial reads) | After (Haiku 5.5, overlapped reads) |
+| --- | --- | --- |
+| In-panel nudge, request → line | median **7.0 s** (6.0–7.0) | median **3.9 s** |
+| Re-engagement bubble | median **4.9 s** | median **3.1 s** |
+| Typed reply, first word (uncached) | — | median **1.5 s** |
+| coach stage | 2.2–2.6 s | 1.1–1.25 s |
+| draft stage | 1.0–1.2 s | 0.7–0.9 s |
+| judge stage | 0.9–1.4 s | 0.7–0.8 s |
+| booking + edition context | 510–860 ms | 240–300 ms |
+
+A **held** beat (nothing new to say) stops after the decision and returns in
+about 2–2.7 s. A **vetoed** beat runs a redraft and a second judge pass, so
+expect 6.5–10 s. That cost is deliberate: a slow good line is better than a
+fast bad one.
+
+**What changed to get there:**
+
+- *Model.* Every stage now runs on Haiku 5.5 with thinking off (the
+  `adaptRequestForModel` adapter; see [JUDGE.md](JUDGE.md)). That alone halved
+  the coach.
+- *Reads overlap instead of queueing.* Booking and edition context load
+  together, and the calendar's four reads (locations, hours, appointments,
+  callbacks) go in one batch. The goal-status read, the veto-lesson read and
+  the judge's grounding facts all start **before** the coach and are ready by
+  the time each one is needed. The signed-in check runs once per request, not
+  once per stage that asks.
+- *Re-engagement writes after it answers.* Saving the bubble to the
+  transcript happens in `EdgeRuntime.waitUntil`, after the response has gone.
+- *A line nobody saw is not counted.* If the visitor leaves (closes the tab,
+  navigates away) before the line lands, the function logs
+  `{"beat":"unseen"}` and **does not** write the line to the transcript or
+  mark its action spent. Before, an unseen offer was written down as said and
+  kept from that visitor for 24 hours.
+
+**The levers left**, roughly largest first:
+
+1. *Coach and draft in one call*, about −1.1 s. The coach's tactics would
+   become a field in the `beat_line` tool instead of a separate round trip.
+   This costs the coach's separate audit text and its ability to run on a
+   different model.
+2. *The widget fires early.* The widget knows each beat's latency from the
+   `timing` frame, so it could send the request that much before the beat is
+   due and have the line land on schedule. It would need a "visitor started
+   typing" check at landing time, so it never talks over someone.
+3. *Turn the coach off* (Engagement → House rules, `outreach.beatCoach`),
+   about −1.1 s today, at the cost of tactical quality. This is a switch, not
+   a code change.

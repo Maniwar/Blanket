@@ -11208,7 +11208,24 @@ async function loadNps() {
    save. Fail-visible: any error lands in #sp-note, never a silent blank. */
 const SP_RANGES = [[7, '7d'], [30, '30d'], [90, '90d'], [365, '1y']];
 const SP_GRANS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month']];
-const LLM_PRICE_DEF = { haiku: [1, 5], sonnet: [3, 15], opus: [5, 25], other: [3, 15] };
+/* $ per million tokens (in / out), first-party rates as of Dec 2026. Priced by
+   GENERATION, not by tier name: keyed on "haiku" alone, Haiku 5.5 ($0.10 /
+   $0.50) was priced as Haiku 4.5 ($1 / $5), which would have overstated a
+   Haiku 5.5 house's bill about ten times. Haiku 5.5's figure is its card for
+   prompts up to 100K tokens, which every concierge prompt fits. Cache reads
+   stay at 10% of input — exact for Haiku 5.5; the 5.x Sonnet / Opus / Fable
+   cards read cache for less, so their cached spend reads slightly high. */
+const LLM_PRICE_DEF = {
+  'haiku-5': [0.10, 0.50], haiku: [1, 5],
+  'sonnet-5': [2, 10], sonnet: [3, 15],
+  'opus-5-5': [4, 20], opus: [5, 25],
+  'fable-5-2': [8, 40], fable: [10, 50],
+  other: [3, 15]
+};
+const LLM_PRICE_LABEL = {
+  'haiku-5': 'Haiku 5.5', haiku: 'Haiku 4.x', 'sonnet-5': 'Sonnet 5.x', sonnet: 'Sonnet 4.x',
+  'opus-5-5': 'Opus 5.5', opus: 'Opus 4.x / 5', 'fable-5-2': 'Fable 5.2', fable: 'Fable 5 / 5.1'
+};
 function llmPrices() {
   try {
     const saved = JSON.parse(localStorage.getItem('cx_llm_prices') || '{}');
@@ -11223,9 +11240,14 @@ function llmPrices() {
 }
 function llmTier(model) {
   const m = String(model || '').toLowerCase();
+  if (/haiku-5/.test(m)) return 'haiku-5';
   if (m.indexOf('haiku') !== -1) return 'haiku';
+  if (/sonnet-5/.test(m)) return 'sonnet-5';
   if (m.indexOf('sonnet') !== -1) return 'sonnet';
+  if (/opus-5-5/.test(m)) return 'opus-5-5';
   if (m.indexOf('opus') !== -1) return 'opus';
+  if (/(fable|mythos)-5-2/.test(m)) return 'fable-5-2';
+  if (/fable|mythos/.test(m)) return 'fable';
   return 'other';
 }
 /* $ for a token bundle: in/out at tier price, cache read 10% of input, cache
@@ -11435,7 +11457,7 @@ function renderSpend(m, prevDays) {
     tiers[t].cost += c; tiers[t].calls += (r.calls || 0);
   });
   const tierRows = Object.keys(tiers).map(function (k) {
-    return [k, tiers[k].cost, tiers[k].calls + ' calls', CV_EMPH];
+    return [LLM_PRICE_LABEL[k] || k, tiers[k].cost, tiers[k].calls + ' calls', CV_EMPH];
   }).sort(function (a, b) { return b[1] - a[1]; }).filter(function (r) { return r[1] > 0; });
   spBars($('sp-models'), tierRows, cust + qa);
 
@@ -11460,7 +11482,7 @@ function renderSpend(m, prevDays) {
       const qaShare = x.cost > 0 ? Math.round(100 * llmCostOf(r.model, r.qa_input_tokens, r.qa_output_tokens, r.qa_cache_read_tokens, r.qa_cache_write_tokens, P) / x.cost) : 0;
       const tr = document.createElement('tr');
       tr.style.cssText = 'border-top:1px solid rgba(128,128,128,.18);';
-      const cells = [spPurposeLabel(r.purpose), spServiceOf(r.purpose), llmTier(r.model), spTokFmt(r.calls), spTokFmt(r.input_tokens),
+      const cells = [spPurposeLabel(r.purpose), spServiceOf(r.purpose), LLM_PRICE_LABEL[llmTier(r.model)] || llmTier(r.model), spTokFmt(r.calls), spTokFmt(r.input_tokens),
         spTokFmt(r.output_tokens), spTokFmt(r.cache_read_tokens) + '/' + spTokFmt(r.cache_write_tokens),
         costFmt(x.cost), qaShare + '%'];
       cells.forEach(function (c, i) {
@@ -11486,9 +11508,16 @@ function renderSpend(m, prevDays) {
   const pr = $('sp-prices');
   pr.textContent = '';
   pr.appendChild(el('span', 'micro', 'Prices, $ per million tokens (in / out):'));
-  ['haiku', 'sonnet', 'opus'].forEach(function (tier) {
+  // a row for every model family this house has actually metered, plus the
+  // three it is most likely to switch to — not a fixed list that hides the
+  // one the bill is really coming from
+  const seenTiers = {};
+  (m.by_purpose || []).forEach(function (r) { seenTiers[llmTier(r.model)] = true; });
+  Object.keys(LLM_PRICE_LABEL).filter(function (t) {
+    return seenTiers[t] || t === 'haiku-5' || t === 'sonnet-5' || t === 'opus-5-5';
+  }).forEach(function (tier) {
     const wrap = el('span', 'micro');
-    wrap.appendChild(document.createTextNode(tier + ' '));
+    wrap.appendChild(document.createTextNode(LLM_PRICE_LABEL[tier] + ' '));
     [0, 1].forEach(function (idx) {
       const inp = document.createElement('input');
       inp.type = 'number'; inp.step = '0.01'; inp.min = '0';

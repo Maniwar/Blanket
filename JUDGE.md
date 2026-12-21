@@ -64,8 +64,9 @@ might still emit.
 
 | Parameter | Value | Why |
 |---|---|---|
-| `model` | `claude-haiku-4-5-20251001` | cheap + fast; the task is narrow classification |
-| `temperature` | `0` | deterministic verdicts; no creativity wanted |
+| `model` | `claude-haiku-5-5` | cheap + fast; the task is narrow classification. Moved from Haiku 4.5 in Dec 2026: the judge stage fell from ~0.9–1.4 s to ~0.7 s |
+| `temperature` | *(sent as `0`, dropped on the way out)* | the call states its intent — deterministic — but Haiku 5.5 rejects any non-default sampling value with a 400, so `adaptRequestForModel` removes it. **Why that matters here:** the judge is fail-open, so a 400 reads exactly like "no verdict" and every line would ship **unjudged** with nothing failing anywhere. A pinned Haiku 4.5 still gets the `0` |
+| thinking | *off* | Haiku 5.5 thinks when `thinking` is omitted; a forced tool call skips it anyway, and the adapter sets it off where the caller did not choose |
 | `max_tokens` | `150` | it only returns a boolean + a short reason |
 | timeout | `AbortSignal.timeout(4000)` (4 s) | bounds the added latency; a slow judge fails open |
 | `tool_choice` | `{ type: "tool", name: "verdict" }` | **forces** a structured verdict — no prose to parse |
@@ -159,7 +160,9 @@ quiet is the whole point of a proactive line. *(Both added after the veto log sh
 judge killing the house's own prescribed "SHOW" and value moves — hollowing out the sell.)*
 
 **Self-consistency voting (opt-in).** `config.judge.votes` (1–5, default **1**) samples the
-judge that many times at a non-zero temperature and takes a **strict-majority** verdict
+judge that many times and takes a **strict-majority** verdict. (On models that still accept
+it the votes run at a non-zero temperature; on Haiku 5.5 the default sampling already
+varies them, since an explicit temperature is a 400 there.)
 (`tallyJudgeVotes`, beats.ts) — a lone spurious veto is outvoted, directly attacking the
 "same line, two different verdicts" variance. Default 1 = today's single deterministic
 call, so it is a no-op until a merchant turns it on to A/B against the current rate.
@@ -285,7 +288,7 @@ the [selling method](SALES.md), which is all live-editable data).
 | Setting | Where it lives | Type | Default |
 |---|---|---|---|
 | **On / off** | `concierge_config.outreach.beatJudge` — admin **Engagement → House rules** ("Review every reach-out before it sends") | **config** — live, no deploy | **ON** |
-| Model | `BEAT_JUDGE_MODEL` (`index.ts`) | code | `claude-haiku-4-5-20251001` |
+| Model | `BEAT_JUDGE_MODEL` (`index.ts`) | code | `claude-haiku-5-5` |
 | Universal defects (the six) | `BEAT_JUDGE_CRITERION` (`index.ts`) | code | §4 |
 | House-rules grounding | `houseHonestyRules(config)` — the HONESTY & SCOPE slice of `voice_base` else `BRAND_SYSTEM` | **derived** from the constitution (not a judge knob) | §4a |
 | Temperature · max_tokens · timeout | `judgeBeatLine` (`index.ts`) | code | `0` · `150` · `4000 ms` |

@@ -69,7 +69,7 @@ API call:
 |---|---|---|
 | `model` | `BEAT_COACH_MODEL || model` — **the conversation model by default** | its value is smart, house-grounded tactical reasoning; a dedicated tier can be pinned in code |
 | `system` | **the drafter's own system, verbatim**, + one coaching-task block | the coach sees the *identical* house context — and reuses the cached prefix (§10) |
-| `temperature` | `0.4` | a little latitude to find a genuinely good play, not just the obvious one |
+| `temperature` | *(sent as `0.4`, dropped on Haiku 5.5)* | the stated intent is a little latitude to find a genuinely good play; Haiku 5.5 rejects any non-default value with a 400, and the coach is fail-open, so `adaptRequestForModel` drops it rather than let every draft go out **uncoached** in silence. The model's default sampling gives the latitude |
 | `max_tokens` | `220` | it returns three short fields, nothing more |
 | timeout | `AbortSignal.timeout(5000)` (5 s) | bounds the added latency; a slow coach is skipped, not waited on |
 | `tool_choice` | `{ type: "tool", name: "coach_note" }` | **forces** a structured brief — no prose to parse |
@@ -216,7 +216,7 @@ everything else is code or derived:
 | **On / off** | `concierge_config.outreach.beatCoach` — admin **Engagement → House rules** ("Coach every reach-out with a sales strategist") | **config** — live, no deploy | **ON** |
 | Model | `BEAT_COACH_MODEL` (`index.ts`) — empty ⇒ reuse the conversation model | code | reuse conversation model |
 | Task prompt (the strategist framing) | `BEAT_COACH_TASK` (`index.ts`) | code | §3 |
-| Temperature · max_tokens · timeout | `coachBeatLine` (`index.ts`) | code | `0.4` · `220` · `5000 ms` |
+| Temperature · max_tokens · timeout | `coachBeatLine` (`index.ts`) | code | `0.4` (dropped on Haiku 5.5) · `220` · `5000 ms` |
 | The context it reasons over | **derived** — the drafter's full system (constitution, method, register, stage) | derived, not a knob | — |
 
 The check is `oc?.beatCoach !== false`, so **absent means ON**; you only ever set

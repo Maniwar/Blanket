@@ -100,7 +100,8 @@ Check kinds: `includes` / `excludes` / `regex` / `notRegex` (substring and
 pattern, case-insensitive) · `maxQuestions: n` (anti-interrogation) ·
 `toolCalled: "label"` (a status frame proves a tool ran) · `held: true|false`
 (the beat must stay silent / must speak) · `judge: "criterion"` (the pinned
-binary LLM judge — temperature 0, yes/no on one concrete criterion). The
+binary LLM judge — yes/no on one concrete criterion; no `temperature`, which the
+current models reject). The
 runner repeats each scenario `EVAL_REPS` times and reports a **pass rate**
 per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.
 
@@ -270,7 +271,7 @@ A cheap model **plays a shopper** (forced `shopper_turn` tool: 5–30-word chat
 lines, stays in character, may end the conversation) against the deployed
 function under a `qa-persona-*` key, up to `maxTurns` exchanges. Then the
 whole conversation is graded twice: **mechanical checks** in code, and a
-**binary conversation-level judge** per criterion (temperature 0, told that
+**binary conversation-level judge** per criterion (default sampling — the current models reject `temperature` — told that
 `{{action:…}}`/`{{reply:…}}` tokens are legitimate UI). Advisory by design —
 two models improvising means a red row is a lead to read (the failing
 transcript prints inline), never a gate; the exit code is always 0.

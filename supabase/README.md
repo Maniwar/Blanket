@@ -85,7 +85,7 @@ model); the `MODEL` env var is the ops-level fallback used only when neither
 config value is set (or the config read fails):
 
 ```bash
-supabase secrets set MODEL="claude-haiku-4-5-20251001"
+supabase secrets set MODEL="claude-haiku-5-5"
 ```
 
 ## Security
@@ -117,7 +117,7 @@ so admin edits take up to a minute to reach live traffic.
 | key | effect |
 | --- | --- |
 | `enabled` (bool) | `false` → chat POSTs return 503 ("The concierge is resting…") and `?config=1` reports `enabled: false` so the widget shows a resting state |
-| `model` (string) | Anthropic model id for replies. Resolution order (`resolveModel()`): `model` → `model_fallback` → `MODEL` env var → the built-in default (`claude-haiku-4-5-20251001`). |
+| `model` (string) | Anthropic model id for replies. Resolution order (`resolveModel()`): `model` → `model_fallback` → `MODEL` env var → the built-in default (`claude-haiku-5-5`). Any current model id works: every request is shaped to the contract its model accepts (`adaptRequestForModel`, `beats.ts`) — e.g. `temperature` is dropped for models that reject it, and a forced tool call becomes `auto` on Opus 5.5 / Sonnet 5.5 / Fable 5.x. |
 | `model_fallback` (string) | Model used when `model` is blank — lets you set the fallback from the Studio without a redeploy. Only the last-resort default is compiled in. |
 | `max_tokens` (number) | per-reply output cap (default 1024) |
 | `greeting` (string) | opening line the widget shows before the first message |

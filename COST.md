@@ -50,7 +50,9 @@ instead of 100%. Realistically a 70–90% cut on input tokens.
 
 Implementation notes: live state was moved out of `BRAND_SYSTEM` (kb.ts) to the
 dynamic tail so the prefix is stable; the three chat call sites send `system` as a
-two-block array and carry the `anthropic-beta: prompt-caching-2024-07-31` header.
+two-block array. Prompt caching is generally available, so no beta header is
+needed; the call sites still write the old `prompt-caching-2024-07-31` header,
+and `messagesFetch` strips it on the way out.
 One caveat since the structured beat decisions: the proactive nudge/opener call
 carries a `tools: [beat_line]` block, and tools precede `system` in the cached
 prefix — so proactive beats and plain anonymous chat now form **separate cache
@@ -58,8 +60,9 @@ lineages**. Beats still cache against each other (the beat tool is byte-stable);
 the loss is only the cross-path reuse, minor at this traffic.
 
 The reach-out judge (`outreach.beatJudge`, default on) adds **one small Haiku
-call per SPOKEN proactive line** — a ~600-token review at Haiku pricing,
-pennies per hundred reach-outs. Held beats skip it (nothing to review), and it
+call per SPOKEN proactive line**. Measured on 21 Dec 2026 on Haiku 5.5: about
+6.8K tokens in (the line plus the grounding facts it is checked against) and
+under 100 out — roughly $0.0007 a line, seven cents per hundred reach-outs. Held beats skip it (nothing to review), and it
 fails open, so a judge outage costs quality review, never availability. Turn
 it off in Engagement → House rules if even that margin matters.
 
@@ -241,11 +244,34 @@ merchant expects:
 ## Pricing — estimates, labeled as such
 
 The ledger stores **tokens**; dollars are computed in the admin from an
-editable per-model price table (defaults: haiku 1/5, sonnet 3/15, opus 5/25
-$ per million in/out) stored in the browser (`cx_llm_prices`). Cache reads
-are priced at 10% of the input rate and cache writes at 125% — the standard
-prompt-caching shape. When provider prices change, edit the table; history
-reprices instantly because only tokens are stored.
+editable price table stored in the browser (`cx_llm_prices`). It prices by
+**model generation**, not tier name — a 5.x Haiku and a 4.x Haiku differ ten
+times over, and pricing by "haiku" alone would have shown a Haiku 5.5 house a
+bill ten times its real one. Defaults, $ per million in / out (first-party
+rates, Dec 2026):
+
+| Model family | In | Out |
+| --- | --- | --- |
+| Haiku 5.5 *(the default model since Dec 2026)* | 0.10 | 0.50 |
+| Haiku 4.x | 1 | 5 |
+| Sonnet 5.x | 2 | 10 |
+| Sonnet 4.x | 3 | 15 |
+| Opus 5.5 *(the prompt reviewer)* | 4 | 20 |
+| Opus 4.x / 5 | 5 | 25 |
+| Fable 5.2 | 8 | 40 |
+| anything unrecognised | 3 | 15 |
+
+The editor shows a row for every family the ledger has actually metered in
+the range, plus Haiku 5.5, Sonnet 5.x and Opus 5.5. Cache reads are priced at
+10% of the input rate and cache writes at 125% — the standard prompt-caching
+shape; exact for Haiku 5.5, slightly high for the 5.x Sonnet / Opus / Fable
+cards, which read cache for less. Haiku 5.5 costs more above 100K input
+tokens; no concierge prompt gets near that. When provider prices change, edit
+the table; history reprices instantly because only tokens are stored.
+
+Haiku 5.5's tokenizer counts about 30% more tokens for the same text than
+Haiku 4.5's, so token columns jumped when the model changed even though the
+prompts did not; the dollar figure is what to compare across the switch.
 
 ## Honesty notes
 
@@ -255,9 +281,12 @@ reprices instantly because only tokens are stored.
   conversation; they appear in totals and the purpose table, not in the
   per-conversation figure. The per-conversation number is therefore a floor
   for "fully loaded" cost — the purpose table shows the rest.
-- `qa` is keyed on the `qa-` session prefix; the judge/coach/housekeeping
-  calls made *on behalf of* a QA conversation are not conversation-linked and
-  so land in overhead — QA spend is likewise a floor, not a ceiling.
+- `qa` is keyed on the `qa-` session prefix. Since Dec 2026 the coach and
+  judge calls (in-panel beats and the re-engagement bubble) carry the
+  conversation's session key, so a QA run's coaching and judging count as
+  testing; before that they landed as customer spend. Housekeeping calls made
+  on behalf of a QA conversation still don't carry it, so QA spend remains a
+  floor, not a ceiling.
 - A `beat` row is written even when the beat later holds or is vetoed — the
   drafting call was made and paid for either way.
 

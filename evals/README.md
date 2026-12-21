@@ -27,7 +27,9 @@ LLM output isn't deterministic, so the design follows current LLM-as-judge pract
 - **LLM judge only for the fuzzy ones**, and always as **one concrete, binary
   (yes/no) criterion** — binary is far more self-consistent than a 1–10 score, and a
   specific criterion blunts the judge's verbosity/positional bias. The judge is
-  pinned (temperature 0, fixed contract) and told to ignore tone/length.
+  pinned (fixed contract, no `temperature` — the current models 400 on a non-default
+  value, which would silently turn every verdict into "judge skipped") and told to
+  ignore tone/length.
 - **Repeat N times, report a pass *rate*** (e.g. 9/10). One green run doesn't prove
   an LLM won't flake; the rate does. A check below `EVAL_THRESHOLD` fails the run.
 
@@ -83,7 +85,7 @@ node evals/run.mjs --remote       # fetch the deck from ?evals=1, then run it
 | `EVAL_REPS` | 5 | repetitions per scenario |
 | `EVAL_THRESHOLD` | 0.8 | a check below this pass rate fails the run |
 | `ANTHROPIC_API_KEY` | — | enables judge checks (skipped if absent) |
-| `EVAL_JUDGE_MODEL` | `claude-haiku-4-5-20251001` | judge model; rotate to sanity-check a verdict |
+| `EVAL_JUDGE_MODEL` | `claude-haiku-5-5` | judge model; rotate to sanity-check a verdict |
 
 ### Getting `EVAL_TOKEN`
 Sign into the storefront as a test account, open the browser console, and run:

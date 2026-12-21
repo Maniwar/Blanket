@@ -1997,9 +1997,11 @@ as a regression tripwire against old saved rule overrides.)
 - **An LLM judge only for the genuinely fuzzy** ("did it *advance the sale*?"),
   always phrased as **one concrete, binary yes/no criterion** — binary is far more
   self-consistent run-to-run than a 1–10 score, and a specific criterion blunts a
-  judge's verbosity/position bias. The judge is pinned (temperature 0, a fixed
+  judge's verbosity/position bias. The judge is pinned (a fixed
   contract, told to ignore tone/length) and forced to answer through a `verdict`
-  tool.
+  tool. It no longer sets `temperature 0`: the current models reject any
+  non-default sampling value with a 400, and a judge that 400s is a judge that
+  quietly reports "skipped". The binary criterion does the stabilising.
 - **Repeat N times, report a *rate*** (e.g. 9/10). One green run doesn't prove an
   LLM won't flake next time; a rate below `EVAL_THRESHOLD` fails the run, so it
   drops straight into CI.

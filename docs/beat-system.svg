@@ -106,7 +106,7 @@
   <!-- judge -->
   <rect x="616" y="842" width="584" height="96" rx="10" fill="#f3eefb" stroke="#cdbde4"/>
   <text x="632" y="866" class="t h" font-size="13.5">5 · The reach-out judge — a second, stricter reading before it ships</text>
-  <text x="632" y="885" class="m" font-size="11.5">A pinned binary verdict (temperature 0, 4s timeout) vetoes only clear defects: leaked plumbing/meta ·</text>
+  <text x="632" y="885" class="m" font-size="11.5">A pinned binary verdict (Haiku 5.5, 4s timeout) vetoes only clear defects: leaked plumbing/meta ·</text>
   <text x="632" y="901" class="m" font-size="11.5">scorekeeping · invented commerce · pressure · broken output · inventorying the shopper's own data.</text>
   <text x="632" y="917" class="m" font-size="11.5"><tspan class="t h">Fail-open:</tspan> if the judge is unreachable the line ships — a quality gate is never an availability risk.</text>
   <text x="632" y="933" class="m mono" font-size="10.5">outreach.beatJudge (House rules, default on) · Haiku-class model</text>
