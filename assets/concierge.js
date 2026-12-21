@@ -725,7 +725,15 @@
       '.cx-input{flex:1 1 auto;resize:none;background:transparent;border:none;',
       'border-bottom:1px solid var(--cx-hair-soft);color:var(--cx-ink);',
       'font-family:"Hanken Grotesk",sans-serif;font-weight:300;font-size:16px;line-height:1.5;',
-      'padding:.4rem 0;min-height:44px;max-height:calc(3 * 1.5em + .8rem);overflow-y:auto;}',
+      /* No scrollbar until the text is really past three lines (autogrow
+         adds cx-scroll); box-sizing is set here so the height maths does not
+         depend on the host page's CSS reset. The +1px is the bottom border. */
+      'padding:.4rem 0;min-height:44px;max-height:calc(3 * 1.5em + .8rem + 1px);box-sizing:border-box;',
+      'overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--cx-hair) transparent;}',
+      '.cx-input.cx-scroll{overflow-y:auto;}',
+      '.cx-input::-webkit-scrollbar{width:6px;}',
+      '.cx-input::-webkit-scrollbar-track{background:transparent;}',
+      '.cx-input::-webkit-scrollbar-thumb{background:var(--cx-hair);border-radius:3px;}',
       '.cx-input:focus{outline:none;border-bottom-color:var(--cx-hair);}',
       '.cx-input::placeholder{font-family:"IBM Plex Mono",monospace;font-size:.68rem;',
       'letter-spacing:.16em;text-transform:uppercase;color:rgba(241,236,226,.4);}',
@@ -1834,11 +1842,25 @@
     panel.addEventListener('keydown', trapFocus);
   }
 
+  /* The box grows with the text up to three lines, then scrolls.
+     scrollHeight leaves out the border, so it is added back: without it every
+     height came out 1px short and the browser drew a scrollbar on a box with
+     nothing to scroll. An empty box keeps the CSS height: at the panel's
+     usual widths the placeholder wraps to two lines, and sizing to it made
+     the empty box scroll too. */
   function autogrow() {
+    if (!inputEl) { return; }
+    if (!inputEl.value) {
+      inputEl.style.height = '';
+      inputEl.classList.remove('cx-scroll');
+      return;
+    }
     inputEl.style.height = 'auto';
-    var max = 3 * 1.5 * 16 + 14; /* ~3 lines */
-    var h = Math.min(inputEl.scrollHeight, max);
-    inputEl.style.height = h + 'px';
+    var edge = inputEl.offsetHeight - inputEl.clientHeight;
+    var max = parseFloat(getComputedStyle(inputEl).maxHeight) || 86;
+    var need = inputEl.scrollHeight + edge;
+    inputEl.style.height = Math.min(need, max) + 'px';
+    inputEl.classList.toggle('cx-scroll', need > max + 1);
   }
 
   /* ----------------------------------------------------------
