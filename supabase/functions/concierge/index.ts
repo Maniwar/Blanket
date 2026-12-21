@@ -313,7 +313,7 @@ function resolveModel(data: ConciergeData): string {
  *  stream as a `timing` frame (the widget ignores keys it does not act on) and
  *  the beat's audit row, so a slow beat can be read instead of estimated.
  *  Measured December 2026, before anything was changed: an anonymous nudge on
- *  Blanket took ~6 s to its first word, of which the model calls were ~4 s. */
+ *  the reference site took ~6 s to its first word, ~4 s of it model calls. */
 function stageClock() {
   const t0 = performance.now();
   let last = t0;
