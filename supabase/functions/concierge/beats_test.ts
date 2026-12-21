@@ -1047,6 +1047,12 @@ Deno.test("adaptRequestForModel leaves strict off where it is not known to work"
     const t = (adaptRequestForModel(body).tools as Record<string, unknown>[])[0];
     assert(t.strict !== true, `strict added for ${JSON.stringify(body).slice(0, 80)}`);
   }
+  // the operator's switch (outreach.strictTools: false) turns it off everywhere
+  const off = adaptRequestForModel(
+    { model: "claude-haiku-5-5", tools: [BEAT_TOOL], tool_choice: { type: "tool", name: "beat_line" } },
+    { strict: false },
+  );
+  assertEq((off.tools as unknown[])[0], BEAT_TOOL, "switch off: tool as written");
 });
 
 Deno.test("strictSchema closes every object and refuses what strict would 400 on", () => {

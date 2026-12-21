@@ -1239,13 +1239,16 @@ const NO_SAMPLING_RE = /claude-(haiku-5|sonnet-5|opus-5|opus-4-[78]|fable|mythos
 const NO_FORCED_TOOL_RE = /claude-(opus-5-5|sonnet-5-5|fable-5-[12]|mythos-5-[12])/i;
 const THINKS_BY_DEFAULT_FAST_RE = /claude-haiku-5/i;
 
-export function adaptRequestForModel(body: Record<string, unknown>): Record<string, unknown> {
+export function adaptRequestForModel(
+  body: Record<string, unknown>,
+  opts: { strict?: boolean } = {},
+): Record<string, unknown> {
   const model = typeof body.model === "string" ? body.model : "";
   const out: Record<string, unknown> = { ...body };
   // Strict first, while tool_choice still names the forced tool (the step
   // below may turn a forced choice into "auto" for models that refuse it).
   const forced = out.tool_choice as { type?: string; name?: string } | undefined;
-  if (forced && forced.type === "tool" && forced.name && Array.isArray(out.tools) && STRICT_TOOLS_RE.test(model)) {
+  if (opts.strict !== false && forced && forced.type === "tool" && forced.name && Array.isArray(out.tools) && STRICT_TOOLS_RE.test(model)) {
     out.tools = (out.tools as unknown[]).map((t) => {
       const tool = t as Record<string, unknown>;
       if (!tool || tool.name !== forced.name || tool.strict !== undefined || !tool.input_schema) return t;

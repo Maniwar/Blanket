@@ -494,6 +494,9 @@ async function loadConciergeData(): Promise<ConciergeData> {
     tools: toolRows ?? [],
     at: Date.now(),
   };
+  // the operator's switch for strict tool use (on unless outreach.strictTools
+  // is false) — read here because every model call shares one adapter
+  strictToolsOn = (dataCache.config?.outreach as Record<string, unknown> | undefined)?.strictTools !== false;
   // Surface any config value that silently disables a function (goal_sample_rate=0
   // once turned off grading for days unnoticed). Runs on cache MISS only (≤ once per
   // TTL), so it is a heartbeat, not per-request spam. Health logging must never be
@@ -2938,6 +2941,8 @@ function logLlmUsage(
 // Tools whose strict request the API refused in this isolate: sent plain from
 // then on, so a schema strict cannot take costs one extra round trip, once.
 const strictRefused = new Set<string>();
+// outreach.strictTools — set from config on every cache refresh (loadConciergeData)
+let strictToolsOn = true;
 
 /** Every Messages API call leaves through here. The body is adapted to the
  *  contract its model accepts (adaptRequestForModel — see beats.ts for why
@@ -2958,7 +2963,7 @@ async function messagesFetch(init: RequestInit): Promise<Response> {
     if (typeof init.body === "string") {
       const body = JSON.parse(init.body);
       if (body && typeof body === "object" && !Array.isArray(body)) {
-        const adapted = adaptRequestForModel(body as Record<string, unknown>);
+        const adapted = adaptRequestForModel(body as Record<string, unknown>, { strict: strictToolsOn });
         plain = withoutAddedStrict(adapted, body as Record<string, unknown>);
         const send = plain && plain.names.some((n) => strictRefused.has(n)) ? plain.body : adapted;
         if (send !== adapted) plain = null;
