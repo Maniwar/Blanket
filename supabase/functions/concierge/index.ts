@@ -64,6 +64,8 @@ import {
   widgetTokensJudgeNote,
   RECOGNITION_JUDGE_NOTE,
   tallyJudgeVotes,
+  adaptRequestForModel,
+  stripRetiredBetas,
 } from "./beats.ts";
 
 // Editable built-in bases. The admin can override each via a concierge_config key
@@ -295,7 +297,7 @@ let dataCache: ConciergeData | null = null;
 // Nothing here is a magic string scattered across call sites: every model
 // decision goes through resolveModel() so the fallback is configurable, not
 // hard-coded. Kept cheap by default so a config blip degrades DOWN, not up.
-const DEFAULT_MODEL = "claude-haiku-4-5-20251001";
+const DEFAULT_MODEL = "claude-haiku-5-5";
 function resolveModel(data: ConciergeData): string {
   const c = data.config || {};
   if (typeof c.model === "string" && c.model.trim()) return c.model.trim();
@@ -2914,6 +2916,28 @@ function logLlmUsage(
   } catch { /* the meter never blocks the message */ }
 }
 
+/** Every Messages API call leaves through here. The body is adapted to the
+ *  contract its model accepts (adaptRequestForModel — see beats.ts for why
+ *  that matters more than it looks: the judge and coach are fail-open, so a
+ *  rejected request silently ships lines unjudged) and retired betas are
+ *  dropped. A body that is not JSON goes out exactly as written. */
+function messagesFetch(init: RequestInit): Promise<Response> {
+  let next: RequestInit = init;
+  try {
+    if (typeof init.body === "string") {
+      const body = JSON.parse(init.body);
+      if (body && typeof body === "object" && !Array.isArray(body)) {
+        next = { ...next, body: JSON.stringify(adaptRequestForModel(body as Record<string, unknown>)) };
+      }
+    }
+    const headers = new Headers(init.headers);
+    const beta = stripRetiredBetas(headers.get("anthropic-beta"));
+    if (beta) headers.set("anthropic-beta", beta); else headers.delete("anthropic-beta");
+    next = { ...next, headers };
+  } catch { /* send it as written */ }
+  return fetch("https://api.anthropic.com/v1/messages", next);
+}
+
 // Drop-in for fetch(api.anthropic.com/v1/messages): same Response back, usage
 // logged from a clone so the caller's read of the body is untouched. The
 // streaming chat request logs from its own SSE events instead.
@@ -2922,7 +2946,7 @@ function llmFetch(
   init: RequestInit,
   ctx?: { conversationId?: string | null; sessionKey?: string | null },
 ): Promise<Response> {
-  return fetch("https://api.anthropic.com/v1/messages", init).then((res) => {
+  return messagesFetch(init).then((res) => {
     try {
       if (res.ok && (res.headers.get("content-type") || "").includes("json")) {
         res.clone().json().then(
@@ -4392,7 +4416,7 @@ function stripPlumbing(t: string): string {
 // line through — the judge is a quality gate, never an availability risk.
 // Admin toggle: Engagement → House rules → outreach.beatJudge (default ON).
 // Every veto writes a beat_veto row (Actions tab: spoke · held · vetoed).
-const BEAT_JUDGE_MODEL = "claude-haiku-4-5-20251001";
+const BEAT_JUDGE_MODEL = "claude-haiku-5-5";
 // Self-consistency for the reach-out judge. config.judge.votes (1..5, default 1)
 // samples the judge that many times and takes the majority; >1 needs a non-zero
 // temperature so the samples differ. Default 1 = today's single deterministic
@@ -4588,6 +4612,8 @@ async function judgeBeatLine(
   factsOnFile = "",
   floor: Record<string, unknown> | null = null,
   votes = 1,
+  // which session this is for, so a qa- test's judge spend is logged as qa
+  usage?: { sessionKey?: string | null; conversationId?: string | null },
 ): Promise<{ veto: boolean; reason: string; floored?: string }> {
   // The floor never relaxes the mechanical pre-filter (a malformed token
   // can't be "allowed"), so the two pre-filter returns below are untouched.
@@ -4685,7 +4711,7 @@ async function judgeBeatLine(
           }],
           messages: [{ role: "user", content: userContent }],
         }),
-      });
+      }, usage);
       if (!res.ok) return null;
       // deno-lint-ignore no-explicit-any
       const j = await res.json() as any;
@@ -4760,6 +4786,8 @@ async function coachBeatLine(
   // deno-lint-ignore no-explicit-any
   messages: any[],
   learning = "",
+  // which session this is for, so a qa- test's coaching spend is logged as qa
+  usage?: { sessionKey?: string | null; conversationId?: string | null },
 ): Promise<{ move: string; tactic: string; avoid: string } | null> {
   try {
     // Reuse the drafter's system verbatim (shared cached prefix when it's blocks),
@@ -4818,7 +4846,7 @@ async function coachBeatLine(
           },
         }],
       }),
-    });
+    }, usage);
     if (!res.ok) return null;
     // deno-lint-ignore no-explicit-any
     const j = await res.json() as any;
@@ -6203,14 +6231,26 @@ async function handlePromptReviewPost(req: Request): Promise<Response> {
   const targetsBlock = targets.map((t) =>
     `--- TARGET ${t.id}\npurpose: ${t.purpose}\nformat: ${t.format}\ncurrent value:\n${t.current}`,
   ).join("\n\n").slice(0, 24000);
+  // The 5.x reviewers think on every request (Opus 5.5 cannot turn it off), and
+  // the thinking is billed out of max_tokens — 3,200 was sized for Opus 4.8,
+  // which did not think, and would cut a 5.x review off mid-edit. They also
+  // take the platform's server-side refusal fallback, which re-routes a
+  // declined review instead of failing it (beta server-side-fallback-2026-07-01).
+  const thinkingReviewer = /claude-(opus-5|fable|mythos|sonnet-5)/i.test(model);
+  const fallbackReviewer = /claude-(opus-5|fable-5-[12]|sonnet-5-5)/i.test(model);
   try {
     const res = await llmFetch("prompt-review", {
       method: "POST",
-      headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      headers: {
+        "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json",
+        ...(fallbackReviewer ? { "anthropic-beta": "server-side-fallback-2026-07-01" } : {}),
+      },
       body: JSON.stringify({
         // No `temperature`: newer models (Opus 4.8 / Sonnet 5 / Fable 5) reject the
         // sampling params with a 400, and the admin can point the tuner at one.
-        model, max_tokens: 3200,
+        model, max_tokens: thinkingReviewer ? 12000 : 3200,
+        ...(thinkingReviewer ? { output_config: { effort: "medium" } } : {}),
+        ...(fallbackReviewer ? { fallbacks: "default" } : {}),
         system: PROMPT_DOCTOR_SYSTEM(houseIdentity(data)),
         tool_choice: { type: "tool", name: "review" },
         tools: [{
@@ -6271,7 +6311,17 @@ async function handlePromptReviewPost(req: Request): Promise<Response> {
     const j = await res.json() as any;
     // deno-lint-ignore no-explicit-any
     const tool = (j.content || []).find((b: any) => b.type === "tool_use" && b.name === "review");
-    if (!tool || typeof tool.input !== "object") return jsonError(req, 502, "Reviewer returned nothing.");
+    if (!tool || typeof tool.input !== "object") {
+      // Say WHICH nothing it was — the two the 5.x models add are not bugs here.
+      if (j.stop_reason === "refusal") {
+        const cat = j.stop_details?.category ? ` (${String(j.stop_details.category)})` : "";
+        return jsonError(req, 502, `The reviewer model declined this review${cat}. Try again, or pick another review model.`);
+      }
+      if (j.stop_reason === "max_tokens") {
+        return jsonError(req, 502, "The reviewer ran out of room before finishing. Try again, or review a smaller section.");
+      }
+      return jsonError(req, 502, "Reviewer returned nothing.");
+    }
     const findings = Array.isArray(tool.input.findings) ? tool.input.findings.slice(0, 40) : [];
     // Keep only edits that target a real editable surface, with a non-empty replacement.
     // deno-lint-ignore no-explicit-any
@@ -6386,7 +6436,7 @@ async function handleJudgePost(req: Request): Promise<Response> {
   const criterion = typeof body.criterion === "string" ? body.criterion.slice(0, 2000) : "";
   const transcript = typeof body.transcript === "string" ? body.transcript.slice(0, 12000) : "";
   if (!criterion || !transcript) return jsonError(req, 400, "criterion and transcript are required.");
-  const model = Deno.env.get("EVAL_JUDGE_MODEL") || "claude-haiku-4-5-20251001";
+  const model = Deno.env.get("EVAL_JUDGE_MODEL") || "claude-haiku-5-5";
   try {
     const res = await llmFetch("eval-judge", {
       method: "POST",
@@ -6458,7 +6508,7 @@ async function handleLintPost(req: Request): Promise<Response> {
   const label = typeof body.label === "string" ? body.label.slice(0, 80) : "rule text";
   if (!text.trim()) return jsonResponse(req, 200, { findings: [] });
   if (!apiKey) return jsonResponse(req, 200, { findings: [], error: "no API key — lint skipped" });
-  const model = Deno.env.get("EVAL_JUDGE_MODEL") || "claude-haiku-4-5-20251001";
+  const model = Deno.env.get("EVAL_JUDGE_MODEL") || "claude-haiku-5-5";
   try {
     const res = await llmFetch("lint", {
       method: "POST",
@@ -8011,7 +8061,8 @@ async function handleChatPost(req: Request): Promise<Response> {
             ]);
             const learning = learningPart + npsPart;
             clock.mark("coach_prep");
-            coaching = await coachBeatLine(apiKey, model, system, validated.messages, learning);
+            coaching = await coachBeatLine(apiKey, model, system, validated.messages, learning,
+              { sessionKey: validated.sessionKey });
             const block = coachingBlock(coaching);
             if (block) system.push({ type: "text", text: block });
           }
@@ -8056,7 +8107,7 @@ async function handleChatPost(req: Request): Promise<Response> {
           let sp = false;
           let tx = "";
           try {
-          const res = await fetch("https://api.anthropic.com/v1/messages", {
+          const res = await messagesFetch({
             method: "POST",
             headers: {
               "x-api-key": apiKey,
@@ -8169,7 +8220,8 @@ async function handleChatPost(req: Request): Promise<Response> {
               const beatFacts = [editionCtx, bookingCtx, houseNotesJ, recentTurnsForJudge(validated.messages)]
                 .filter((s) => s && String(s).trim()).join("\n\n").slice(0, 3000);
               const jvotes = judgeVoteCount(jconf);
-              const v = await judgeBeatLine(apiKey, text, jk, rules, recentU, beatFacts, floor, jvotes);
+              const v = await judgeBeatLine(apiKey, text, jk, rules, recentU, beatFacts, floor, jvotes,
+                { sessionKey: validated.sessionKey });
               if (v.floored && beatAudit) {
                 // the judge WOULD have blocked this, but the merchant's floor
                 // let the family through — record it so the tab shows what the
@@ -8190,7 +8242,8 @@ async function handleChatPost(req: Request): Promise<Response> {
                   "Draft ONE different line that fully avoids this defect — or hold. Never mention the review.");
                 redrafted = true;
                 if (second.speak && second.text) {
-                  const v2 = await judgeBeatLine(apiKey, second.text, jk, rules, recentU, beatFacts, floor, jvotes);
+                  const v2 = await judgeBeatLine(apiKey, second.text, jk, rules, recentU, beatFacts, floor, jvotes,
+                    { sessionKey: validated.sessionKey });
                   text = second.text;
                   if (v2.floored && beatAudit) { beatAudit.floored = v2.floored; beatAudit.flooredReason = v2.reason; }
                   if (v2.veto) vetoReason = v2.reason || "vetoed again after redraft";
@@ -8286,7 +8339,7 @@ async function handleChatPost(req: Request): Promise<Response> {
           const convo: any[] = validated.messages.map((m) => ({ role: m.role, content: m.content }));
           for (let round = 0; round < 4; round++) {
             if (round === 0) send({ s: "Consulting the register…" });
-            const res = await fetch("https://api.anthropic.com/v1/messages", {
+            const res = await messagesFetch({
               method: "POST",
               headers: {
                 "x-api-key": apiKey,
@@ -8460,7 +8513,7 @@ async function handleChatPost(req: Request): Promise<Response> {
   }
 
   // ── Anonymous path: plain streaming, then a cache write on the way out ────
-  const upstream = await fetch("https://api.anthropic.com/v1/messages", {
+  const upstream = await messagesFetch({
     method: "POST",
     headers: {
       "x-api-key": apiKey,
@@ -9128,7 +9181,8 @@ async function handleReengage(req: Request): Promise<Response> {
         ]);
         const learning = learningPart + npsPart;
         clock.mark("coach_prep");
-        coaching = await coachBeatLine(apiKey, model, sys, [{ role: "user", content: "Write the line now." }], learning);
+        coaching = await coachBeatLine(apiKey, model, sys, [{ role: "user", content: "Write the line now." }], learning,
+          { sessionKey });
         sys += coachingBlock(coaching);
       }
     } catch { /* coach is advisory; never blocks the bubble */ }
@@ -9156,7 +9210,7 @@ async function handleReengage(req: Request): Promise<Response> {
         }],
         tool_choice: { type: "tool", name: "beat_line" },
       }),
-    });
+    }, { sessionKey });
     if (!res.ok) return fallback();
     // deno-lint-ignore no-explicit-any
     const msg = await res.json() as any;
@@ -9219,7 +9273,8 @@ async function handleReengage(req: Request): Promise<Response> {
         const v = await judgeBeatLine(apiKey, text, postSale ? "bubble-postsale" : "bubble",
           houseHonestyRules(data.config) + authorizedFactsForJudge(data.kbText) +
             extraJudgeRules(data.config as Record<string, unknown>),
-          "", bubbleGrounding, null, judgeVoteCount((data.config?.judge ?? null) as Record<string, unknown> | null));
+          "", bubbleGrounding, null, judgeVoteCount((data.config?.judge ?? null) as Record<string, unknown> | null),
+          { sessionKey });
         if (v.veto) {
           if (beatAuditOn(data.config)) pgInsert("concierge_actions", {
             conversation_id: cid, user_id: customer?.id ?? null, email: customer?.email ?? null,

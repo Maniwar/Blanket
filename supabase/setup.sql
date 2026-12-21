@@ -3111,8 +3111,8 @@ insert into public.concierge_config (key, value) values
   -- Editable in Tuning → Model. If left blank there, the server falls back to
   -- concierge_config.model_fallback, then the MODEL env var, then a built-in
   -- default — see resolveModel() in the concierge function.
-  ('model','"claude-haiku-4-5-20251001"'::jsonb),
-  ('model_fallback','"claude-haiku-4-5-20251001"'::jsonb),
+  ('model','"claude-haiku-5-5"'::jsonb),
+  ('model_fallback','"claude-haiku-5-5"'::jsonb),
   ('max_tokens','1024'::jsonb),
   -- Where a new inquiry (submit_inquiry) notification is emailed. Editable in the
   -- Studio; blank/unset makes the edge function fall back to the EMAIL_FROM address.

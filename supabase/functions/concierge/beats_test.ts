@@ -17,6 +17,8 @@ import {
   chooseBeatAction,
   decodeEntities,
   extractPageChunks,
+  adaptRequestForModel,
+  stripRetiredBetas,
   safeWatchUrl,
   DEFAULT_PROPOSAL_REST_HOURS,
   extractSubjects,
@@ -931,4 +933,47 @@ Deno.test("safeWatchUrl refuses anything that is not a public https page", () =>
   ]) {
     assert(safeWatchUrl(good), `should have allowed: ${good}`);
   }
+});
+
+// ── adaptRequestForModel: the contract each model accepts ──────────────────
+// The judge and coach are fail-open, so a request a model rejects does not
+// error anywhere — it ships lines unjudged. These pin the translations.
+
+Deno.test("adaptRequestForModel drops sampling params on models that 400 on them", () => {
+  for (const model of ["claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-4-8", "claude-fable-5-2"]) {
+    const out = adaptRequestForModel({ model, temperature: 0, top_p: 0.5, top_k: 5, max_tokens: 10 });
+    assert(!("temperature" in out) && !("top_p" in out) && !("top_k" in out), `${model} kept a sampling param`);
+    assertEq(out.max_tokens, 10, `${model} max_tokens`);
+  }
+  // Haiku 4.5 still accepts temperature — an old pin keeps its determinism
+  assertEq(adaptRequestForModel({ model: "claude-haiku-4-5-20251001", temperature: 0 }).temperature, 0, "haiku 4.5 temperature");
+});
+
+Deno.test("adaptRequestForModel turns a forced tool into auto + an instruction only where forced is a 400", () => {
+  const forced = { type: "tool", name: "verdict" };
+  const op = adaptRequestForModel({ model: "claude-opus-5-5", system: "Judge.", tool_choice: forced });
+  assertEq((op.tool_choice as { type: string }).type, "auto", "opus 5.5 tool_choice");
+  assert(String(op.system).includes("`verdict` tool"), "auto must say which tool to call");
+  // array-form system gains a block, it is not flattened
+  const arr = adaptRequestForModel({ model: "claude-sonnet-5-5", system: [{ type: "text", text: "x" }], tool_choice: forced });
+  assertEq((arr.system as unknown[]).length, 2, "array system gains one block");
+  // Haiku 5.5 accepts a forced tool: left exactly as the caller wrote it
+  const hk = adaptRequestForModel({ model: "claude-haiku-5-5", system: "Judge.", tool_choice: forced });
+  assertEq((hk.tool_choice as { type: string }).type, "tool", "haiku 5.5 keeps forced");
+  assertEq(hk.system, "Judge.", "haiku 5.5 system untouched");
+});
+
+Deno.test("adaptRequestForModel keeps Haiku 5.5 from thinking unless the caller chose to", () => {
+  assertEq((adaptRequestForModel({ model: "claude-haiku-5-5" }).thinking as { type: string }).type, "disabled", "default off");
+  const chosen = { type: "adaptive" };
+  assertEq(adaptRequestForModel({ model: "claude-haiku-5-5", thinking: chosen }).thinking, chosen, "caller's choice wins");
+  // Opus keeps its own default — a house that picks Opus is choosing depth
+  assert(!("thinking" in adaptRequestForModel({ model: "claude-opus-5-5" })), "opus thinking untouched");
+  assert(!("thinking" in adaptRequestForModel({ model: "claude-haiku-4-5-20251001" })), "haiku 4.5 thinking untouched");
+});
+
+Deno.test("stripRetiredBetas removes only the GA prompt-caching beta", () => {
+  assertEq(stripRetiredBetas("prompt-caching-2024-07-31"), null, "sole beta -> no header");
+  assertEq(stripRetiredBetas("prompt-caching-2024-07-31, server-side-fallback-2026-07-01"), "server-side-fallback-2026-07-01", "others kept");
+  assertEq(stripRetiredBetas(null), null, "absent");
 });

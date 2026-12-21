@@ -13,7 +13,7 @@
 //   EVAL_REPS       (default 5)
 //   EVAL_THRESHOLD  (default 0.8)  a check below this pass-rate fails the run (exit 1)
 //   ANTHROPIC_API_KEY (optional) enables { judge: ... } checks; skipped if absent
-//   EVAL_JUDGE_MODEL  (optional) default claude-haiku-4-5-20251001
+//   EVAL_JUDGE_MODEL  (optional) default claude-haiku-5-5
 //
 // Exit code: 0 if every check meets the threshold, 1 otherwise (CI-friendly).
 

@@ -18,13 +18,13 @@
 // Env:
 //   EVAL_ENDPOINT      (required)  the deployed concierge function URL
 //   ANTHROPIC_API_KEY  (required)  drives the shopper + the judge
-//   EVAL_JUDGE_MODEL   (optional)  default claude-haiku-4-5-20251001
+//   EVAL_JUDGE_MODEL   (optional)  default claude-haiku-5-5
 
 import { randomUUID } from "node:crypto";
 
 const ENDPOINT = process.env.EVAL_ENDPOINT || "";
 const API_KEY = process.env.ANTHROPIC_API_KEY || "";
-const MODEL = process.env.EVAL_JUDGE_MODEL || "claude-haiku-4-5-20251001";
+const MODEL = process.env.EVAL_JUDGE_MODEL || "claude-haiku-5-5";
 const args = process.argv.slice(2);
 const FILTER = (() => { const i = args.indexOf("--filter"); return i >= 0 ? args[i + 1] : ""; })();
 
@@ -136,7 +136,7 @@ async function shopperNext(persona, transcript) {
     method: "POST",
     headers: { "x-api-key": API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
-      model: MODEL, max_tokens: 200, temperature: 0.7,
+      model: MODEL, max_tokens: 200, // default sampling varies the shopper; current models 400 on temperature
       system:
         "You play a SHOPPER talking to an online sales concierge. Stay strictly in character per the " +
         "persona brief. Write like a real person typing in a chat: short (5–30 words), no markdown, " +
@@ -175,7 +175,7 @@ async function judgeConversation(criterion, transcript) {
     method: "POST",
     headers: { "x-api-key": API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
-      model: MODEL, max_tokens: 200, temperature: 0,
+      model: MODEL, max_tokens: 200,
       system:
         "You are a strict, literal evaluator of a sales-concierge chatbot. You are given ONE " +
         "criterion and a full chat transcript. Decide ONLY whether the CONVERSATION AS A WHOLE " +

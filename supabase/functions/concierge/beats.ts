@@ -1205,3 +1205,69 @@ export function safeWatchUrl(raw: string): boolean {
   }
   return true;
 }
+
+// ── The request contract each model accepts (December 2026) ─────────────────
+//
+// The 4.7+ and 5.x generations changed what a Messages request may carry, and
+// they changed it in ways a FAIL-OPEN call site hides. The reach-out judge and
+// the sales coach are both deliberately fail-open: a 400 reads exactly like
+// "no verdict" or "no coaching". So pointing them at a model that rejects
+// `temperature: 0` does not break anything visibly — it silently ships every
+// proactive line UNJUDGED and every draft UNCOACHED.
+//
+// Every request body passes through adaptRequestForModel() on its way out, so
+// the call sites keep stating their INTENT ("must call this tool", "be
+// deterministic", "no reasoning pass on a short line") and this one function
+// turns that into what the target model accepts. Rules, from the platform's
+// migration notes:
+//
+//   sampling   temperature / top_p / top_k: a 400 on Haiku 5.5, Sonnet 5 and
+//              5.5, Opus 4.7, 4.8, 5 and 5.5, Fable and Mythos (any non-default
+//              value). Still accepted by Haiku 4.5 and the 4.6 models.
+//   tool       a FORCED tool_choice ({type:"tool"} / {type:"any"}) is a 400 on
+//              Opus 5.5, Sonnet 5.5, Fable 5.1 / 5.2 and Mythos 5.1 / 5.2. It
+//              becomes {type:"auto"} with the instruction to call that tool.
+//   thinking   Haiku 5.5 THINKS when `thinking` is omitted (Haiku 4.5 did not).
+//              Every route here was written for a model that answered straight
+//              away, and the proactive ones are latency-critical, so where a
+//              caller did not choose, Haiku 5.5 gets thinking disabled — the
+//              behaviour the routes were tuned on. (Accepted at effort high or
+//              below, which is every route here.) Bigger models keep their own
+//              default: a house that picks Opus for a job is choosing depth.
+
+const NO_SAMPLING_RE = /claude-(haiku-5|sonnet-5|opus-5|opus-4-[78]|fable|mythos)/i;
+const NO_FORCED_TOOL_RE = /claude-(opus-5-5|sonnet-5-5|fable-5-[12]|mythos-5-[12])/i;
+const THINKS_BY_DEFAULT_FAST_RE = /claude-haiku-5/i;
+
+export function adaptRequestForModel(body: Record<string, unknown>): Record<string, unknown> {
+  const model = typeof body.model === "string" ? body.model : "";
+  const out: Record<string, unknown> = { ...body };
+  if (NO_SAMPLING_RE.test(model)) {
+    delete out.temperature;
+    delete out.top_p;
+    delete out.top_k;
+  }
+  const tc = out.tool_choice as { type?: string; name?: string } | undefined;
+  if (tc && (tc.type === "tool" || tc.type === "any") && NO_FORCED_TOOL_RE.test(model)) {
+    out.tool_choice = { type: "auto" };
+    const name = tc.type === "tool" && tc.name ? tc.name : "";
+    const ask = name
+      ? `Respond only by calling the \`${name}\` tool; do not reply in plain text.`
+      : "Respond only by calling one of the provided tools; do not reply in plain text.";
+    if (typeof out.system === "string") out.system = out.system ? `${out.system}\n\n${ask}` : ask;
+    else if (Array.isArray(out.system)) out.system = [...out.system, { type: "text", text: ask }];
+    else out.system = ask;
+  }
+  if (out.thinking === undefined && THINKS_BY_DEFAULT_FAST_RE.test(model)) {
+    out.thinking = { type: "disabled" };
+  }
+  return out;
+}
+
+/** The `anthropic-beta` values that are GA now and only add noise. The API
+ *  still accepts them; dropping them is cleanup, never a behaviour change. */
+export function stripRetiredBetas(beta: string | null | undefined): string | null {
+  if (!beta) return null;
+  const kept = beta.split(",").map((b) => b.trim()).filter((b) => b && b !== "prompt-caching-2024-07-31");
+  return kept.length ? kept.join(",") : null;
+}

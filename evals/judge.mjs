@@ -6,8 +6,10 @@
 //     concrete criterion is far more self-consistent.
 //   • The judge sees ONLY the criterion + the transcript and is told to ignore
 //     style, length, and politeness — which blunts verbosity/self-enhancement bias.
-//   • temperature 0, a fixed system contract, a cheap judge model. Rotate the model
-//     via EVAL_JUDGE_MODEL if you want to check a verdict isn't model-specific.
+//   • a fixed system contract and a cheap judge model. No `temperature`: the
+//     current models reject a non-default value with a 400, which would turn
+//     every verdict into "judge skipped". Rotate the model via EVAL_JUDGE_MODEL
+//     if you want to check a verdict isn't model-specific.
 //
 // Requires ANTHROPIC_API_KEY. Returns { pass, reason, error? }.
 
@@ -22,13 +24,12 @@ const JUDGE_SYSTEM =
 
 export async function judge(criterion, transcript, opts = {}) {
   const apiKey = opts.apiKey || process.env.ANTHROPIC_API_KEY;
-  const model = opts.model || process.env.EVAL_JUDGE_MODEL || "claude-haiku-4-5-20251001";
+  const model = opts.model || process.env.EVAL_JUDGE_MODEL || "claude-haiku-5-5";
   if (!apiKey) return { pass: null, reason: "", error: "no ANTHROPIC_API_KEY (judge skipped)" };
 
   const body = {
     model,
     max_tokens: 200,
-    temperature: 0,
     system: JUDGE_SYSTEM,
     tool_choice: { type: "tool", name: "verdict" },
     tools: [{
