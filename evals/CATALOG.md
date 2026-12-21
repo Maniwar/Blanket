@@ -11,7 +11,7 @@ Four layers, in the order they run on a deploy:
 
 | layer | cases | gate? | what it can catch |
 | --- | --- | --- | --- |
-| Beat-engine unit tests | 29 tests | **hard gate** (deploy stops) | logic bugs in the deterministic beat brain, the coach feedback-loop digest, and the NPS trigger/score math |
+| Beat-engine unit tests | 85 tests | **hard gate** (deploy stops) | logic bugs in the deterministic beat brain, the coach feedback-loop digest, and the NPS trigger/score math |
 | Behavior deck | 19 scenarios / 43 checks | advisory in CI (threshold-gated when run with reps) | wrong *replies* — regressions in selling, honesty, tools, lead capture, the NPS capture flow |
 | Config conformance | 15 live rows + 4 named skips + 3 inquiry rows (admin-token-gated) | pass/fail report | knobs that stopped being connected to the live widget |
 | Persona evals | 4 personas / 22 rows | advisory, always exit 0 | failures that only emerge over a real back-and-forth |
@@ -28,7 +28,8 @@ fail-open, `beat_veto` audit rows) — see `BEHAVIOR.md` and
 The Sales Ledger → Action Table logic is pure functions in `beats.ts`, so its
 rules are pinned with ordinary deterministic tests — `deno test` runs them
 **before** the type-check on every deploy; a red assertion stops the deploy.
-Each test builds a synthetic ledger and asserts the table's decision:
+The first table is the ledger itself: each test builds a synthetic ledger and
+asserts the table's decision. The tables after it cover the rest of `beats.ts`.
 
 | test | what it pins |
 | --- | --- |
@@ -44,7 +45,7 @@ Each test builds a synthetic ledger and asserts the table's decision:
 | cool-off is per action — a resting gift does not rest the companion | one spent door never silences the others |
 | proposalRestHoursFrom reads the admin ladder and rejects junk | admin-configured rest hours parse safely; garbage falls back |
 | hasPendingAsk sees a mid-line question mark | the pending-question guard isn't fooled by a question that isn't the last sentence |
-| extractSubjects pulls serials, cloths, and proposal themes | the spent-subject scan (vary the door) recognizes what was already offered |
+| extractSubjects pulls serials, cloths, and proposal themes | the spent-subject scan (vary the door) recognizes what was already offered, using the product names the site passes in |
 | PLACEHOLDER_ADDR catches test addresses, spares real ones | the blocked-order detector doesn't false-alarm on real streets |
 | companion brief names the held cloths and carries the book facts + never-reveal reminder | enriched briefs quote the register, and the discipline line travels with the data |
 | gift brief carries book facts; both briefs stay plain when the ledger has none | no invented colour when the register is empty |
@@ -52,6 +53,7 @@ Each test builds a synthetic ledger and asserts the table's decision:
 | digest with signal renders a weighted 'what's landing' block | the coach feedback loop (`renderLearningDigest`) formats reply-rate-by-move correctly and carries the restraint cue |
 | honest on thin data: below the spoke floor ⇒ empty | the loop's honesty floor — a quiet or brand-new house gets an **empty** block, never an invented "pattern" |
 | digest caps at six buckets and tolerates missing fields | the block stays bounded and degrades gracefully on partial rows |
+| veto-aware: a blocked count surfaces the suppression note, even on thin spoke data | below the spoke floor the digest stays empty, except to tell the coach that review is blocking lines and not to retreat from vivid selling |
 | npsSegment bands 0-6 / 7-8 / 9-10 correctly | the standard NPS segment boundaries ([NPS.md](../NPS.md) §3) |
 | npsScore = %promoters − %detractors; passives ignored in the numerator | the score math — all-passives ⇒ 0, empty ⇒ **null** (never a fake zero), out-of-range dropped |
 | npsResponseRate = responses ÷ offers | the survey funnel math — null when nothing was offered (never a fake 0%), uncapped so window-edge anomalies show |
@@ -60,6 +62,92 @@ Each test builds a synthetic ledger and asserts the table's decision:
 | npsTriggerGate fires once, only at a natural close, past the cooldown | the survey trigger — every blocking condition (disabled / already-offered / mid-session / too-short / cooldown) asserted independently |
 | detractorThemes tallies only sub-promoter concerns, most frequent first | the detractor-reason signal — a promoter's mention never dilutes the concern count |
 | renderCustomerNps: detractor brief carries themes + never-quote guard; thin data ⇒ empty | the closed-loop brief — trend detection, the never-quote-a-score discipline, the honesty floor |
+
+**Closing the visit and the proactive style**
+
+| test | what it pins |
+| --- | --- |
+| silence latch: after the goodbye speaks, every proactive door holds | once the goodbye has spoken, nothing proactive speaks until the visitor does |
+| GRACEFUL_CLOSE: a dry conversation earns one warm goodbye above HOLD | three silent holds in a row end in one open-door goodbye with no ask and no selling, not more silence |
+| GRACEFUL_CLOSE waits for a real dry spell and never repeats same-day | two holds is patience; a goodbye already said today means silence |
+| GRACEFUL_CLOSE also fires when spoken beats go unanswered | four ignored lines count as dry; three do not |
+| GRACEFUL_CLOSE is admin-disableable like every rule | `beat_actions` can switch the goodbye off |
+| proactiveStyle 'offer' makes the presence beat offer-first, not recite | the same action gets an offer-first brief that forbids reciting facts at the shopper |
+
+**The reach-out judge's deterministic parts**
+
+| test | what it pins |
+| --- | --- |
+| classifyJudgeReason: mirrors the report ladder (inventorying before invented) | a judge reason lands in the same family the report uses; "inventories" is not misread as "invented" |
+| judgeFloorAllows: block by default; only an explicit allow relaxes; prefilter never | the judge floor fails closed, and a pre-filter veto can never be allowed through |
+| tallyJudgeVotes: precision-biased majority — a lone spurious veto is outvoted | 1 of 3 vetoes passes, 2 of 3 blocks, a tie passes, no votes fails open |
+| recognition note: allows sign-in recognition, still bans unprompted outreach | "the house will know you next time" passes; a made-up "we'll email you" is still caught |
+| widget tokens: the registry IS the whitelist — real controls pass, plumbing is vetoed | every registered `{{…}}` control renders; tool and plumbing tokens do not |
+| widget tokens: the judge sees a described control, never the raw {{…}} syntax | the judge reads "[Sign-in button]", so a real control is not vetoed as plumbing |
+| claimsOutboundContact: catches the invented 'we called you' fabrication | past-tense claims of contact that never happened are caught |
+| claimsOutboundContact: does NOT flag invitations or future callback promises | "would you like us to call?" and a real callback promise pass |
+| claimsOutboundContact: a claim wins even when an invitation shares the line | an invitation beside a false claim does not excuse it |
+
+**Knowledge gaps, wrap-ups, booking and the client book**
+
+| test | what it pins |
+| --- | --- |
+| composeGapSkeleton: only the visitors' questions and a blank — no room to invent | a knowledge-gap draft quotes the questions and leaves a blank, capped at 8 questions |
+| normalizeQuestionKey: tap, retype, and pinned row all agree | the same question counts once however it arrived |
+| starterFeedsGap: the live edition pair matches; strangers don't | a starter chip is matched to the gap it answers, and only that one |
+| isWrapUp: explicit conclusions fire, even mid-sentence | "that's all I needed" ends the visit for the survey trigger |
+| isWrapUp: bare farewells and thanks that stand alone fire | "thanks!" on its own is a close |
+| isWrapUp: a fresh question re-opens the visit — never a wrap-up | a thank-you with a new question is not a close |
+| isWrapUp: lone acknowledgements and ongoing content do not wrap | "ok" and ordinary content are not a close |
+| bookSlugRecovery: a real bug — hands back the true slug, bans 'system is down' | an invented appointment slug gets the real ones back, and the model may not say the calendar is down |
+| client book: records people, refuses policy (the dual-sign-off regression) | the book keeps facts about people and refuses notes that state a rule |
+
+**Site watch (the page extractor and URL guard)**
+
+| test | what it pins |
+| --- | --- |
+| extractPageChunks splits on headings and keys off the heading text | each section becomes one chunk keyed by its heading |
+| extractPageChunks keeps copy above the first heading | the opening paragraph is not lost |
+| extractPageChunks drops scripts, styles and chrome | nav, footer and CSS never reach the knowledge base |
+| extractPageChunks recovers animated counter values instead of capturing $0 | a count-up number is read from its attribute |
+| counter recovery never overwrites real text, and tolerates no attribute | written text and a real zero survive |
+| extractPageChunks keys are stable when a section is inserted above | a new section does not make the whole page look changed |
+| extractPageChunks disambiguates repeated headings | two "Details" sections get distinct keys |
+| extractPageChunks applies a noise floor | trivial fragments are dropped |
+| extractPageChunks survives a page with no headings | the page still yields its text |
+| extractPageChunks returns nothing for empty or contentless input | an empty or script-only page yields no chunks |
+| extractPageChunks does not weld adjacent blocks together | words from neighbouring blocks stay apart |
+| decodeEntities handles named and numeric references | `&amp;`, `&#8212;` and `&#x2014;` decode; unknown entities stay as written |
+| safeWatchUrl refuses anything that is not a public https page | plain http, localhost, private ranges, cloud metadata and `file:` are refused |
+
+**Talking to the models**
+
+| test | what it pins |
+| --- | --- |
+| adaptRequestForModel drops sampling params on models that 400 on them | `temperature` and friends are removed where the model rejects them |
+| adaptRequestForModel turns a forced tool into auto + an instruction only where forced is a 400 | Opus 5.5 gets auto plus a "call this tool" line; Haiku 5.5 keeps the forced tool |
+| adaptRequestForModel keeps Haiku 5.5 from thinking unless the caller chose to | thinking is off on Haiku 5.5 unless the caller set it |
+| stripRetiredBetas removes only the GA prompt-caching beta | other beta headers survive |
+| stripBareToolLines removes a tool the model named instead of calling | a line that only names a tool is cut, leaving no gap |
+| stripBareToolLines never touches real copy | ordinary lines and inline words stay |
+| adaptRequestForModel makes the forced tool strict, and only that tool | strict tool use goes on the forced tool, not the others ([JUDGE_COACH_LOOP.md](../JUDGE_COACH_LOOP.md) §12) |
+| adaptRequestForModel leaves strict off where it is not known to work | unsupported models, tools that already chose, and the `strict: false` switch are left alone |
+| strictSchema closes every object and refuses what strict would 400 on | every object is closed; keywords strict rejects throw before the request is sent |
+| withoutAddedStrict restores the caller's own tool for the 400 fallback | the one-time plain retry sends exactly what the caller wrote |
+| readBeatLine reads the input as the schema says | a well-formed `{speak, line}` reads as written |
+| readBeatLine recovers the misfiled lines Haiku 5.5 wrote | a line put in `speak`, a string boolean or a missing `speak` still yields the line |
+| readBool accepts the strings a model writes for a boolean | "true"/"yes"/"false"/"no" read as booleans; anything else is unknown |
+
+**Spent doors (repeat check-ins)**
+
+| test | what it pins |
+| --- | --- |
+| spentDoorsNote quotes the unanswered lines and marks them spent | the brief quotes the lines still on screen, names their products, and offers no hold exit |
+| spentDoorsNote is empty with nothing on screen, and stays bounded | no lines, no note; at most four lines, each capped |
+| spentDoorsNote works for a site with no known product names | the note still works when the site names no products |
+| extractSubjects knows no product unless the site names it | no built-in product list: what the site passes in is all it knows |
+| extractSubjects matches across case and accents, as whole words | accent-free capitals and the variant key match; part of a longer word, a one-letter alias and malformed names do not |
+| spentDoorsNote names the site's products from the list it is given | another site's product names appear in its note |
 
 The three digest rows pin the **coach feedback loop's** presentation half
 (COACH.md §5): the `beat_learning_digest` SQL is exercised live (its output is
