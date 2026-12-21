@@ -695,8 +695,18 @@ function cancelEmail(
   };
 }
 
-/** Verified user, or null (absent / anon key / invalid token — never errors). */
-async function verifyUser(req: Request): Promise<Customer | null> {
+/** Verified user, or null (absent / anon key / invalid token — never errors).
+ *  Memoized per Request: one chat request used to ask Supabase Auth the same
+ *  question three or four times (rate limit, cross-surface recall, the main
+ *  path, the opener's recall), each a network round trip on the reply path,
+ *  for a token that cannot change within the request. */
+const verifiedUsers = new WeakMap<Request, Promise<Customer | null>>();
+function verifyUser(req: Request): Promise<Customer | null> {
+  let p = verifiedUsers.get(req);
+  if (!p) { p = verifyUserOnce(req); verifiedUsers.set(req, p); }
+  return p;
+}
+async function verifyUserOnce(req: Request): Promise<Customer | null> {
   const auth = req.headers.get("Authorization") ?? "";
   if (!auth.toLowerCase().startsWith("bearer ")) return null;
   const token = auth.slice(7).trim();
@@ -2818,6 +2828,17 @@ async function maybeFlagGap(
 // Supabase edge background-task hook; run the judge after the response closes.
 // deno-lint-ignore no-explicit-any
 declare const EdgeRuntime: any;
+
+/** Run work after the response has gone, without making the visitor wait on it.
+ *  Supabase keeps the isolate alive for a promise handed to waitUntil; without
+ *  the hook (local runs) it simply runs detached. Failures are swallowed: what
+ *  goes here is bookkeeping, never something the reply depends on. */
+function afterResponse(p: Promise<unknown>): void {
+  const q = p.catch(() => { /* bookkeeping never breaks a reply */ });
+  try {
+    if (typeof EdgeRuntime !== "undefined" && EdgeRuntime?.waitUntil) EdgeRuntime.waitUntil(q);
+  } catch { /* detached is fine */ }
+}
 
 function scheduleGoalEval(
   cid: string | null, data: ConciergeData, transcript: ChatMessage[],
@@ -7583,8 +7604,18 @@ async function handleChatPost(req: Request): Promise<Response> {
   // Calendar context (APPOINTMENTS.md): authoritative HOURS + the visitor's
   // next booking, so "are you open?" is answered from data and a booked guest
   // is served, not re-sold. Empty string when the calendar is off.
-  const bookingCtx = await bookingContextBlock(data.config, customer, validated.sessionKey);
-  const editionCtx = await editionContextBlock();
+  // These three reads are independent of each other — they used to run in
+  // single file (~0.6-1.1 s on a proactive beat, measured). Together now.
+  const goalStatusP = (validated.sessionKey && data.goals.length > 0)
+    ? pgSelect<{ goal_status: Record<string, { status?: string; note?: string }> | null }>(
+      `concierge_conversations?select=goal_status&session_key=eq.${
+        encodeURIComponent(validated.sessionKey)}&order=created_at.desc&limit=1`,
+    ).then((rows) => (rows && rows[0] ? rows[0].goal_status : null))
+    : Promise.resolve(null);
+  const [bookingCtx, editionCtx] = await Promise.all([
+    bookingContextBlock(data.config, customer, validated.sessionKey),
+    editionContextBlock(),
+  ]);
   clock.mark("booking_edition");
   scheduleJudgeDigest(); // piggybacked weekly check — fire-and-forget, never on the reply path
   const qaKick = typeof validated.sessionKey === "string" && validated.sessionKey.startsWith("qa-");
@@ -7593,14 +7624,7 @@ async function handleChatPost(req: Request): Promise<Response> {
   const customerLine = [customerLine0, bookingCtx, editionCtx].filter((s) => s && String(s).trim()).join("\n\n") || null;
   // Live goal status from the last evaluation, so the prompt shows which goals
   // are still open and the concierge actively drives them.
-  let goalStatus: Record<string, { status?: string; note?: string }> | null = null;
-  if (validated.sessionKey && data.goals.length > 0) {
-    const gsRows = await pgSelect<{ goal_status: Record<string, { status?: string; note?: string }> | null }>(
-      `concierge_conversations?select=goal_status&session_key=eq.${
-        encodeURIComponent(validated.sessionKey)}&order=created_at.desc&limit=1`,
-    );
-    goalStatus = gsRows && gsRows[0] ? gsRows[0].goal_status : null;
-  }
+  const goalStatus: Record<string, { status?: string; note?: string }> | null = await goalStatusP;
   clock.mark("goal_status");
   const currentSection = typeof validated.context.section === "string" ? validated.context.section : null;
   const sysParts = buildSystemPrompt(
@@ -7954,6 +7978,20 @@ async function handleChatPost(req: Request): Promise<Response> {
         };
         let text = "";
         let speak = false;
+        // Started now, read later. The recent-veto lessons are for the DRAFT and
+        // the house notes are for the JUDGE; neither ever needed to wait behind
+        // the coach's model call, but both did (~0.1-0.3 s each, measured).
+        type VetoPayload = { line?: string; reason?: string; first_line?: string; first_reason?: string };
+        const vetoKind = isNudge ? "nudge" : "opener";
+        const vetoRowsP = conversationPromise.then((cidV) => Promise.all([
+          cidV
+            ? pgSelect<{ payload: VetoPayload }>(
+              `concierge_actions?select=payload&action=eq.beat_veto&conversation_id=eq.${cidV}&order=created_at.desc&limit=3`)
+            : Promise.resolve(null),
+          pgSelect<{ payload: VetoPayload }>(
+            `concierge_actions?select=payload&action=eq.beat_veto&payload->>kind=eq.${vetoKind}&order=created_at.desc&limit=3`),
+        ])).catch(() => [null, null] as const);
+        const judgeGroundingP = judgeGroundingFacts(customer).catch(() => "");
         // The sales-strategist coach: a second brain that briefs the draft BEFORE
         // it's written (default ON; Engagement → House rules turns it off). It
         // reuses the drafter's full system (so it's grounded in the same house
@@ -7985,17 +8023,7 @@ async function handleChatPost(req: Request): Promise<Response> {
         // Fail-open; lines are already model text, reasons are judge text.
         let redrafted = false;
         try {
-          const kindStr = isNudge ? "nudge" : "opener";
-          const cidV = await conversationPromise;
-          type VetoPayload = { line?: string; reason?: string; first_line?: string; first_reason?: string };
-          const [mine, house] = await Promise.all([
-            cidV
-              ? pgSelect<{ payload: VetoPayload }>(
-                `concierge_actions?select=payload&action=eq.beat_veto&conversation_id=eq.${cidV}&order=created_at.desc&limit=3`)
-              : Promise.resolve(null),
-            pgSelect<{ payload: VetoPayload }>(
-              `concierge_actions?select=payload&action=eq.beat_veto&payload->>kind=eq.${kindStr}&order=created_at.desc&limit=3`),
-          ]);
+          const [mine, house] = await vetoRowsP;
           const seenV = new Set<string>();
           const rowsV: { l: string; why: string }[] = [];
           for (const r of [...(mine || []), ...(house || [])]) {
@@ -8137,7 +8165,7 @@ async function handleChatPost(req: Request): Promise<Response> {
               // furnishing the van?") is never misread as inventing or
               // inventorying. The drafter saw all of it; blinding the judge to
               // it turned grounded memory into a false "defect 6" veto.
-              const houseNotesJ = await judgeGroundingFacts(customer);
+              const houseNotesJ = await judgeGroundingP;
               const beatFacts = [editionCtx, bookingCtx, houseNotesJ, recentTurnsForJudge(validated.messages)]
                 .filter((s) => s && String(s).trim()).join("\n\n").slice(0, 3000);
               const jvotes = judgeVoteCount(jconf);
@@ -9088,6 +9116,8 @@ async function handleReengage(req: Request): Promise<Response> {
     // Engagement → House rules toggle). Reuses this bubble's full sys as context
     // and appends a private STRATEGY block. Fail-open. The judge still reviews.
     let coaching: { move: string; tactic: string; avoid: string } | null = null;
+    // the judge's house notes are read alongside the coach, not after the draft
+    const bubbleGroundingP = judgeGroundingFacts(customer).catch(() => "");
     clock.mark("preamble");
     try {
       const oc = data.config?.outreach as Record<string, unknown> | undefined;
@@ -9182,7 +9212,7 @@ async function handleReengage(req: Request): Promise<Response> {
         // on this shopper so a warm cross-session callback isn't misread as
         // inventorying. (The closed-panel bubble has no live transcript here, so
         // house notes are the grounding that travels.)
-        const bubbleGrounding = await judgeGroundingFacts(customer);
+        const bubbleGrounding = await bubbleGroundingP;
         // Same authorized-cloth roster as the nudge/opener judge (see WHAT THE
         // JUDGE SEES above) — the bubble path must not veto an authorized cloth
         // as invented either.
@@ -9211,7 +9241,9 @@ async function handleReengage(req: Request): Promise<Response> {
     // was woven in but no conversation exists yet, open one so the delivery is
     // never lost, then reconcile the note (this beat has no tools, same as an
     // opener). Best-effort: logging must never break the outreach line itself.
-    try {
+    // Written AFTER the line is returned (afterResponse): the visitor used to
+    // wait ~0.2-0.3 s on this insert, measured, for bookkeeping they never see.
+    afterResponse((async () => {
       const deliversHouseNote = !!houseClause && !!customer;
       // A bubble line the visitor SEES must land in the transcript — even for a
       // purely anonymous visitor whose first contact is this closed-panel bubble
@@ -9248,7 +9280,7 @@ async function handleReengage(req: Request): Promise<Response> {
           result: String(bubbleAudit.action ?? ""),
         }).catch(() => { /* audit is best-effort */ });
       }
-    } catch { /* logging is best-effort; the shopper still gets their line */ }
+    })());
     clock.mark("persist");
 
     return jsonResponse(req, 200, { text, timing: clock.snapshot() });
