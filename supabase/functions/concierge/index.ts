@@ -8124,9 +8124,15 @@ async function handleChatPost(req: Request): Promise<Response> {
           }
         } catch { /* teaching is advisory */ }
         clock.mark("vetoes");
+        // What the draft call actually returned, kept for the hold's audit row.
+        // A hold used to be recorded as just "held", so a model that chose
+        // silence, one that wrote a line but set speak to false, one that ran
+        // out of tokens, and a failed call all looked identical.
+        let lastDraft: Record<string, unknown> | null = null;
         const draftOnce = async (extraSys: string | null): Promise<{ speak: boolean; text: string }> => {
           let sp = false;
           let tx = "";
+          let raw: Record<string, unknown> = { ok: false };
           try {
           const res = await messagesFetch({
             method: "POST",
@@ -8176,8 +8182,17 @@ async function handleChatPost(req: Request): Promise<Response> {
               const l = (tu.input as Record<string, unknown>).line;
               tx = typeof l === "string" ? l.trim() : "";
             }
+            raw = {
+              ok: true, stop: msg.stop_reason ?? null, tool: !!tu,
+              speak: tu?.input?.speak ?? null,
+              line: tx ? maskContacts(tx).slice(0, 200) : "",
+              out: msg.usage?.output_tokens ?? null,
+            };
+          } else {
+            raw = { ok: false, status: res.status };
           }
-          } catch { /* fall through to hold */ }
+          } catch (e) { raw = { ok: false, error: String((e as Error)?.name || e).slice(0, 60) }; }
+          lastDraft = raw;
           // The decision is typed, but the line is still free text — scrub any
           // plumbing, and keep ONE terminal defense: a merchant-era saved
           // engagement_base override in the wild may still instruct "[HOLD]".
@@ -8296,7 +8311,7 @@ async function handleChatPost(req: Request): Promise<Response> {
                       redraft: redrafted || undefined, first_line: firstKill ? firstKill.line : undefined, first_reason: firstKill ? firstKill.reason : undefined,
                       timing: clock.snapshot() }
                   : { kind: isNudge ? "nudge" : "opener", decision: beatAudit ?? undefined, coaching: coaching ?? undefined,
-                      paused: beatKindPaused || undefined, timing: clock.snapshot() },
+                      paused: beatKindPaused || undefined, draft: lastDraft ?? undefined, timing: clock.snapshot() },
                 result: vetoReason !== null ? "vetoed — " + vetoReason : "beat held — nothing new to say",
               }).catch(() => { /* audit failures never break the chat */ });
             }
