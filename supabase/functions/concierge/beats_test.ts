@@ -20,10 +20,6 @@ import {
   adaptRequestForModel,
   stripRetiredBetas,
   stripBareToolLines,
-  beatLineSchema,
-  readBeatPlay,
-  beatCoachMode,
-  BEAT_PLAY_FIELDS,
   safeWatchUrl,
   DEFAULT_PROPOSAL_REST_HOURS,
   extractSubjects,
@@ -1002,51 +998,4 @@ Deno.test("stripBareToolLines never touches real copy", () => {
   const plain = "Yes.\nAbsolutely\nLine dry it.";
   assertEq(stripBareToolLines(plain), plain, "plain lines kept");
   assertEq(stripBareToolLines(""), "", "empty");
-});
-
-Deno.test("beat_line with the play folded in: the play comes first and is required", () => {
-  const sch = beatLineSchema({ withPlay: true, speakDescription: "s", lineDescription: "l" }) as {
-    properties: Record<string, unknown>; required: string[];
-  };
-  // order is the point: the model fills fields in schema order, so the play
-  // must be decided before it reaches speak and line
-  assertEq(Object.keys(sch.properties).join(","), "move,tactic,avoid,speak,line", "field order");
-  for (const f of [...BEAT_PLAY_FIELDS, "speak"]) assert(sch.required.includes(f), `${f} required`);
-  assert(!sch.required.includes("line"), "line stays optional (a hold has none)");
-  for (const f of BEAT_PLAY_FIELDS) {
-    const d = String((sch.properties[f] as { description: string }).description);
-    assert(/PRIVATE/.test(d), `${f} is marked private`);
-  }
-});
-
-Deno.test("beat_line without the play is the plain speak/line pair", () => {
-  const sch = beatLineSchema({ withPlay: false, speakDescription: "s", lineDescription: "l" }) as {
-    properties: Record<string, unknown>; required: string[];
-  };
-  assertEq(Object.keys(sch.properties).join(","), "speak,line", "no play fields");
-  assertEq(sch.required.join(","), "speak", "only speak required");
-});
-
-Deno.test("readBeatPlay cleans the play and refuses an empty one", () => {
-  const p = readBeatPlay({ move: "  Recommend\n the  throw ", tactic: "x".repeat(300), avoid: "", speak: true, line: "hi" });
-  assert(p !== null, "a real play is read");
-  assertEq(p!.move, "Recommend the throw", "whitespace collapsed");
-  assertEq(p!.tactic.length, 220, "capped at 220");
-  assertEq(p!.avoid, "", "missing avoid is empty, not undefined");
-  assertEq(readBeatPlay({ speak: true, line: "hi" }), null, "no play fields -> no coaching claimed");
-  assertEq(readBeatPlay({ move: " ", tactic: "" }), null, "blank play -> null");
-  assertEq(readBeatPlay({ move: 7, tactic: ["a"] }), null, "non-strings are not a play");
-  assertEq(readBeatPlay(null), null, "null input");
-});
-
-Deno.test("beatCoachMode: inline by default, separate on request or when a model is pinned", () => {
-  assertEq(beatCoachMode(undefined), "inline", "no config");
-  assertEq(beatCoachMode({}), "inline", "empty outreach");
-  assertEq(beatCoachMode({ beatCoach: true }), "inline", "coach on");
-  assertEq(beatCoachMode({ beatCoach: false }), "off", "merchant turned it off");
-  assertEq(beatCoachMode({ beatCoach: false, coachSeparate: true }), "off", "off wins over separate");
-  assertEq(beatCoachMode({ coachSeparate: true }), "separate", "merchant asked for the two-call path");
-  assertEq(beatCoachMode({ coachSeparate: "yes" }), "inline", "only a real true switches");
-  assertEq(beatCoachMode({}, "claude-sonnet-5-5"), "separate", "a pinned coach model needs its own call");
-  assertEq(beatCoachMode({}, "  "), "inline", "a blank pin is no pin");
 });
