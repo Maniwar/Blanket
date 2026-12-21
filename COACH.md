@@ -73,6 +73,7 @@ API call:
 | `max_tokens` | `220` | it returns three short fields, nothing more |
 | timeout | `AbortSignal.timeout(5000)` (5 s) | bounds the added latency; a slow coach is skipped, not waited on |
 | `tool_choice` | `{ type: "tool", name: "coach_note" }` | **forces** a structured brief — no prose to parse |
+| `strict` | *added by the adapter* | the API enforces the schema, so the brief's fields arrive where the drafter reads them (JUDGE_COACH_LOOP.md §12) |
 
 The forced `coach_note` tool's schema is the whole output contract:
 

@@ -117,7 +117,7 @@ so admin edits take up to a minute to reach live traffic.
 | key | effect |
 | --- | --- |
 | `enabled` (bool) | `false` → chat POSTs return 503 ("The concierge is resting…") and `?config=1` reports `enabled: false` so the widget shows a resting state |
-| `model` (string) | Anthropic model id for replies. Resolution order (`resolveModel()`): `model` → `model_fallback` → `MODEL` env var → the built-in default (`claude-haiku-5-5`). Any current model id works: every request is shaped to the contract its model accepts (`adaptRequestForModel`, `beats.ts`) — e.g. `temperature` is dropped for models that reject it, and a forced tool call becomes `auto` on Opus 5.5 / Sonnet 5.5 / Fable 5.x. |
+| `model` (string) | Anthropic model id for replies. Resolution order (`resolveModel()`): `model` → `model_fallback` → `MODEL` env var → the built-in default (`claude-haiku-5-5`). Any current model id works: every request is shaped to the contract its model accepts (`adaptRequestForModel`, `beats.ts`) — e.g. `temperature` is dropped for models that reject it, and a forced tool call becomes `auto` on Opus 5.5 / Sonnet 5.5 / Fable 5.x. A forced tool also goes out with strict tool use, so the API enforces its schema (`outreach.strictTools: false` turns that off). |
 | `model_fallback` (string) | Model used when `model` is blank — lets you set the fallback from the Studio without a redeploy. Only the last-resort default is compiled in. |
 | `max_tokens` (number) | per-reply output cap (default 1024) |
 | `greeting` (string) | opening line the widget shows before the first message |

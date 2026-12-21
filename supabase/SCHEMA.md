@@ -123,6 +123,10 @@ visitor sees it; a veto stays silent and writes
 `concierge_actions.action='beat_veto'` with the killed line + reason; the
 judge **fails open** on any API error, and the Actions tab shows the 7-day
 spoke · held · vetoed scoreboard; toggle in Engagement → House rules),
+`strictTools` (bool, default true — every forced tool call goes out with
+strict tool use, so the API enforces its schema; false sends them as plain
+forced calls. No admin control: an operator switch, read on each config
+refresh. See JUDGE_COACH_LOOP.md §12),
 `quietMs` (how long "that's all" /
 "don't message me" pauses every proactive beat; default 30 min — time-boxed,
 never persisted, lifted early by typing or reload), re-engagement keys (`reengageEnabled`,

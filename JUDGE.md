@@ -38,7 +38,8 @@ the line survived sanitization:
 
 ```
 Beat engine → beat_line tool → { speak, line }
-   │  (typed decision + free-text line)
+   │  (typed decision + free-text line; strict tool use, both fields required;
+   │   readBeatLine recovers a line the model misfiled)
    ▼
 Sanitize + hold-gate
    · stripPlumbing(line)              (remove any leaked meta)
@@ -70,6 +71,7 @@ might still emit.
 | `max_tokens` | `150` | it only returns a boolean + a short reason |
 | timeout | `AbortSignal.timeout(4000)` (4 s) | bounds the added latency; a slow judge fails open |
 | `tool_choice` | `{ type: "tool", name: "verdict" }` | **forces** a structured verdict — no prose to parse |
+| `strict` | *added by the adapter* | the API guarantees `{pass: boolean, reason: string}`. Without it, Haiku 5.5 was seen putting a beat's line in a boolean field (JUDGE_COACH_LOOP.md §12). A `"true"`/`"false"` string is still read as the boolean (`readBool`), so a misfiled verdict never fails open as "no verdict" |
 | `system` | "strict, literal reviewer of ONE line … judge ONLY against the criterion" | keeps it from drifting into taste/tone |
 
 The forced `verdict` tool's schema is the whole output contract:

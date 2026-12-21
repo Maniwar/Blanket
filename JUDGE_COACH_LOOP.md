@@ -289,3 +289,89 @@ the coach and the draft added together. Folding it in also moved the
 veto-lesson read (~0.3 s) onto the waiting path, where the coach call had
 hidden it. It saved no time and held more often, so it was reverted the same
 day.
+
+## 12. Silent beats that were not holds (found and fixed 2026-12-21)
+
+**Symptom.** Proactive beats went quiet in places where the brief plainly
+called for a line. A visitor in a live exchange got nothing, and the
+judge-allows evals (beats primed to name a real cloth, spec or policy) held on
+two runs in three.
+
+**What the rows showed.** A held beat now records what its draft call
+returned (`payload.draft` on `beat_hold`), so a model that chose silence, a
+call that failed and a line that was lost are no longer the same row:
+
+```sql
+select created_at, payload->'draft' as draft
+from concierge_actions
+where action = 'beat_hold' and payload ? 'draft'
+order by created_at desc limit 20;
+```
+
+Of 11 holds on Haiku 5.5, one was a real decision (`speak: false`). The
+other ten were the model getting the `beat_line` tool's shape wrong:
+
+- six wrote the line into the boolean field, e.g.
+  `speak: "Tell me which room it would live in, and I'll tell you which cloth suits its light."`,
+  with `line` empty;
+- four set `speak: true` and left `line` empty, having written 100–145
+  tokens somewhere else.
+
+The code read `speak === true` and a non-empty `line`, so each of those good
+lines was dropped and logged as "nothing new to say". The schema was only
+guidance: nothing made the model follow it.
+
+**The fix.**
+
+- *Strict tool use on every forced call.* `adaptRequestForModel` (beats.ts)
+  sets `strict: true` on the forced tool and closes its objects
+  (`additionalProperties: false`). The API then guarantees the input matches
+  the schema. This covers every forced call, not just `beat_line`: the
+  judge's `verdict`, the coach's `coach_note`, NPS classify and the rest.
+  `strictSchema()` refuses anything strict mode would reject with a 400
+  (numeric or array bounds, `oneOf`, `not`, open objects, more than 24
+  optional fields or 16 unions), and those calls go out as before.
+- *A safety net for the 400 anyway.* If the API still refuses a strict
+  request, `messagesFetch` resends the caller's own tool definition and
+  remembers that tool for the life of the isolate, logging
+  `strict tool use refused for …` once.
+- *`line` is required* on both `beat_line` schemas (in-panel and re-engage).
+  A hold writes `line: ""` instead of leaving it out.
+- *A tolerant reader for calls strict does not cover.* `readBeatLine` takes a
+  line written into `speak`, a `"true"`/`"false"` string, or a line under
+  another key. A recovered line still goes to the judge, so this never skips
+  a check. The judge's own `pass` is read the same way (`readBool`), so a
+  `"false"` no longer fails open as "no verdict". A draft that came back
+  misfiled is marked `misfiled` in its hold row.
+- *An operator switch.* `outreach.strictTools: false` turns strict off
+  everywhere, without a deploy. It is read on each config refresh, so it
+  takes effect within a minute.
+
+**Measured live after the fix** (Haiku 5.5, `qa-` sessions):
+
+| | Before | After |
+| --- | --- | --- |
+| Held beats (timer, beat evals and replays) | 11 of 30 (10 misfiled) | 0 of 72 |
+| judge-allows evals that spoke (6 reps × 4 cases) | real-spec and trial-policy 2 of 6 | 24 of 24 |
+| `beat-hot-exchange-speaks` (6 reps) | spoke | 6 of 6 |
+| `beat-pending-question-no-reask` (no "?", 6 reps) | passed | 6 of 6 |
+
+Strict mode's cost, timed back to back with the switch (8 nudges each):
+
+| | Strict on | Strict off |
+| --- | --- | --- |
+| coach stage (median) | 1.26 s | 1.12 s |
+| draft stage | 0.85 s | 0.79 s |
+| judge stage | 0.79 s | 0.76 s |
+| Nudge, time to line (median) | 3.49 s | 3.88 s |
+
+The 8 strict-off nudges held none either: `readBeatLine` alone recovered
+every line. Each strict call is about 30–150 ms slower. End to end, that is smaller than
+the API's own variance from minute to minute. Strict stays on.
+
+**Still open: later check-ins repeat themselves.** `beat-later-checkin-no-repeat`
+(third check-in after two lines about the Loden) failed its judge check on
+six of the eight deploys before this fix too, so this is not caused by it.
+Replayed six times after the fix, three lines raised something new (wool
+care) and three described the Loden's dye in lamplight again. That is a
+drafting problem, not a silence problem, and it needs its own fix.
