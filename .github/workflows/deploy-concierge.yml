@@ -45,10 +45,17 @@ jobs:
           deno check supabase/functions/concierge/index.ts
           deno check supabase/functions/commission/index.ts
 
+      # Pinned, not `latest`. CLI 3.x began refusing every HOSTED change
+      # (secrets set, functions deploy, db push) without an explicit --yes when
+      # stdout is not a terminal — "Confirmation required … Nothing was changed"
+      # — and because this step tracked `latest`, the change arrived unannounced
+      # and stopped every deploy at its first secret (21 Dec 2026). Every hosted
+      # command below now passes --yes; bump this pin deliberately, after a
+      # green run on the new version, rather than inheriting the next surprise.
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0
 
       - name: Link Supabase project
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
@@ -60,7 +67,7 @@ jobs:
         if: env.SUPABASE_DB_PASSWORD != ''
         continue-on-error: true
         run: |
-          supabase db push -p "$SUPABASE_DB_PASSWORD" \
+          supabase db push --yes -p "$SUPABASE_DB_PASSWORD" \
             || echo "::warning::db push skipped — schema is managed via supabase/setup.sql; run it in the SQL editor for schema changes."
 
       # Canonical schema: apply the idempotent supabase/setup.sql on every deploy.
@@ -112,11 +119,11 @@ jobs:
           fi
 
       - name: Set allowed origins
-        run: supabase secrets set ALLOWED_ORIGINS="https://feier-abend.co,https://www.feier-abend.co,https://maniwar.github.io"
+        run: supabase secrets set --yes ALLOWED_ORIGINS="https://feier-abend.co,https://www.feier-abend.co,https://maniwar.github.io"
 
       - name: Set Anthropic key (only when the GitHub secret exists)
         if: env.ANTHROPIC_API_KEY != ''
-        run: supabase secrets set ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"
+        run: supabase secrets set --yes ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"
 
       - name: Warn when the Anthropic key secret is absent
         if: env.ANTHROPIC_API_KEY == ''
@@ -126,14 +133,14 @@ jobs:
       - name: Set transactional email secrets (only when present)
         if: env.RESEND_API_KEY != ''
         run: |
-          supabase secrets set RESEND_API_KEY="$RESEND_API_KEY"
-          if [ -n "$EMAIL_FROM" ]; then supabase secrets set EMAIL_FROM="$EMAIL_FROM"; fi
+          supabase secrets set --yes RESEND_API_KEY="$RESEND_API_KEY"
+          if [ -n "$EMAIL_FROM" ]; then supabase secrets set --yes EMAIL_FROM="$EMAIL_FROM"; fi
 
       - name: Deploy concierge function
-        run: supabase functions deploy concierge --no-verify-jwt --use-api
+        run: supabase functions deploy concierge --yes --no-verify-jwt --use-api
 
       - name: Deploy commission function
-        run: supabase functions deploy commission --no-verify-jwt --use-api
+        run: supabase functions deploy commission --yes --no-verify-jwt --use-api
 
       # QA gate: hit the REAL production endpoints right after deploying. Local
       # checks (deno check) prove the code parses and types — they cannot prove
