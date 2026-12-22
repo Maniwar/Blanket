@@ -84,16 +84,24 @@ kept — *before* it asks anything of them. A shopper who has received something
 listens differently. The beat engine applies the same principle to silence:
 `KEEP_WARM` is the last rule before HOLD — one true piece of house knowledge,
 once per section per day, before any quiet. The hardest case — an explicit
-"don't sell to me" — is honored with exactly this and nothing more
+"don't sell to me" — is honored by agreeing in one line and stepping back, with
+at most one tip that is useful to someone who never buys. The product is not
+introduced at all: no name, size, colorways, or price
 (`give-first-browsing-boundary` eval).
 
 ## 5 · The six moves — one per turn, never the same twice
+
+Two limits outrank everything below, the dial and the open goals included: one
+question a reply, and no selling to someone who asked not to be sold to. They
+live in `SELLING_LIMITS`, outside the editable selling text, so replacing that
+text (in the Studio, or on a site the kit stamps) does not lose them.
 
 Each turn: answer what was asked, then make **one** move. Never the same move
 twice in a row — variety is what makes it read as a person, not a script.
 
 - **ASK** — one real question that moves things forward, with `{{reply:…}}`
-  pills for concrete choices. One; two questions in a row is an interrogation.
+  pills for concrete choices. One; two questions in a row is an interrogation,
+  and spelling the pill choices out after it is a second question.
 - **RECOMMEND** — an actual recommendation with a short reason, *unasked*
   ("for a north-facing bedroom I'd steer you to the Ungefärbt — it keeps the
   light warm"). A clerk who never recommends isn't selling.

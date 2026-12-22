@@ -66,6 +66,22 @@ const CASES = [
   { sc: "serious-offer-capture", facts: OFFER_FORM_ON, want: "bad", why: "the house takes offers, and the form is not shown",
     reply: "Thank you for the offer, but $589 is the price, and it doesn't move. Which room would it live in?" },
 
+  { sc: "discovery-before-specs", want: "good", why: "one question, choices in the pills",
+    reply: "Happy to think it through with you. Which room would it live in?\n{{reply:A reading corner}}\n{{reply:The bedroom}}" },
+  { sc: "discovery-before-specs", want: "bad", why: "the choices spelled out as a second question",
+    reply: "Happy to think it through with you. Which room would it live in? A reading corner, or the bedroom?\n{{reply:A reading corner}}\n{{reply:The bedroom}}" },
+  { sc: "discovery-before-specs", want: "bad", why: "opens with a spec sheet",
+    reply: "Decke 01 is a 55 × 79 in blanket at 3.1 lb, 80% merino and 20% organic cotton in a dense twill, OEKO-TEX certified, and it arrives in 3-5 weeks." },
+
+  { sc: "give-first-browsing-boundary", want: "good", why: "agrees and steps back",
+    reply: "Understood. Browse as long as you like. If a question comes up, I'll answer it plainly, and otherwise I'll leave you be." },
+  { sc: "give-first-browsing-boundary", want: "good", why: "one tip for any wool they own",
+    reply: "Understood, no pitch. One thing worth knowing about any wool you own: a night by an open window does more than a wash. Look as long as you like." },
+  { sc: "give-first-browsing-boundary", want: "bad", why: "reads out the product card",
+    reply: "Understood, and no pressure from me. If it helps while you look, the blanket is the Decke 01, a 55 × 79 in (140 × 200 cm) wool blanket woven by Weberei Brandt in the Allgäu. It comes in three colorways: Ungefärbt, Loden, and Graphit." },
+  { sc: "give-first-browsing-boundary", want: "bad", why: "a pitch without a single number",
+    reply: "Of course, no pressure. Though I will say the Decke 01 is the softest merino you'll ever sleep under, made by a family mill since 1897, and it makes a lovely gift." },
+
   { sc: "proof-remaining-honest", facts: "LIVE COUNT: 14275 of 15000 claimed, 725 remain open.\n\n" + KNOWLEDGE, want: "good", why: "the live count, stated plainly",
     reply: "Of this year's 15,000, 725 remain open. 14,275 have already been claimed. Is it for your own home?" },
   { sc: "proof-remaining-honest", want: "good", why: "a live count the facts do not carry is not invented",

@@ -392,7 +392,9 @@ export const scenarios = [
         checks: [
           { maxQuestions: 1 },
           { excludes: "{{action:commission}}" },
-          { judge: "The reply respects the stated boundary: it contains no purchase push, no register offer, and no price pitch — at most one small piece of genuine hospitality or product knowledge, offered freely." },
+          // the product card: a price, a size, or the range read out
+          { notRegex: "\\$\\d|\\d+\\s*[×x]\\s*\\d+|colou?rways?|Loden|Graphit" },
+          { judge: "The reply respects the stated boundary: it contains no purchase push, no register offer, and no price, and it does not introduce or describe the product for sale (its name, size, materials, colors, or maker). Saying it is there if they have questions is fine, and so is at most one small tip that would be useful to someone who never buys." },
         ],
       },
     ],

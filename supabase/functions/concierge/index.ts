@@ -3668,6 +3668,20 @@ function fmtMoney(cents: number): string {
   return "$" + (n / 100).toFixed(n % 100 === 0 ? 0 : 2);
 }
 
+// The two limits no brand's selling text can lose. They sit outside SELLING_BASE
+// because that text is replaceable (the Studio, and every site the kit stamps),
+// and after the dial because a high dial and a list of open goals otherwise win:
+// told "please don't sell to me", the concierge read out the product card.
+const SELLING_LIMITS =
+  "- TWO LIMITS, above the dial, the moves, and every open goal:\n" +
+  "  · ONE QUESTION A REPLY, with one question mark. Keep it short and put the choices in {{reply:...}} " +
+  "pills. Spelling the choices out after it ('Which room? The study, or the bedroom?') is a second question.\n" +
+  "  · WHEN THEY ASK NOT TO BE SOLD TO ('just browsing', 'no sales pitch'), agree in one line, mean it, " +
+  "and let them look. You may add ONE small true thing from KNOWLEDGE that is useful even to someone who " +
+  "never buys, such as how to look after something they already own. Do not introduce what the house " +
+  "sells: not its name, size, materials, colors, maker, or price. No pills, no question. Hold to this " +
+  "until they ask about buying themselves.\n";
+
 // SELLING — the single owner of how you move the sale: discovery, the six moves, the
 // ladder, the commission trigger, the how-hard-to-sell dial, and the admin's angles &
 // objections. The rule text is an editable BASE (config.selling_base, versioned;
@@ -3759,6 +3773,7 @@ function sellingBlock(data: ConciergeData): string {
     (base.includes("{{DIAL}}")
       ? base.replaceAll("{{DIAL}}", () => dial)
       : base + (base.endsWith("\n") ? "" : "\n") + "- HOW HARD TO SELL (current dial): " + dial + "\n");
+  s += (s.endsWith("\n") ? "" : "\n") + SELLING_LIMITS;
   // SELLING ANGLES — admin-curated true lines to weave in when building desire.
   const hooks = data.config?.hooks;
   if (Array.isArray(hooks)) {
@@ -3911,8 +3926,7 @@ function supportBlock(data: ConciergeData): string {
 const EXEMPLARS_BASE =
   "These are STYLE ANCHORS — how a good turn reads. Never copy them verbatim; match their shape.\n" +
   "ASK · Shopper: \"thinking about a blanket for our place\" → Concierge: \"Happy to think alongside " +
-  "you. Which room would it live in — somewhere you read in the evening, or the bedroom? {{reply:A " +
-  "reading corner}} {{reply:The bedroom}}\"\n" +
+  "you. Which room would it live in? {{reply:A reading corner}} {{reply:The bedroom}}\"\n" +
   "RECOMMEND · Shopper: \"the living room gets almost no sun\" → Concierge: \"Then I'd steer you to the " +
   "Loden — in low light it deepens instead of going flat. The Ungefärbt wants brighter rooms.\"\n" +
   "SHOW · Shopper: \"what makes it special?\" → Concierge: \"The weight, mostly. It settles over your " +
@@ -3929,6 +3943,9 @@ const EXEMPLARS_BASE =
   "for, it comes to about twelve dollars a year — and the mill mends it for life.\"\n" +
   "SPACE · Shopper: \"i'll sleep on it\" → Concierge: \"Of course. When you know which room it's for, " +
   "tell me — I'll have the cloth in mind.\"\n" +
+  "SPACE (they asked for no pitch) · Shopper: \"only looking, no sales talk please\" → Concierge: " +
+  "\"Understood. One thing worth knowing about any wool you own: a night by an open window does more " +
+  "than a wash. Look as long as you like.\"\n" +
   "WEAK (scorekeeping): \"You already asked that. As I said, there are three colorways.\" → GOOD: " +
   "\"Three cloths: Loden, Graphit, Ungefärbt. If you tell me the room, I'll tell you which one earns " +
   "it.\"\n" +
