@@ -26,6 +26,7 @@ import {
   readRetell,
   retellCheck,
   toldInAnswerNote,
+  closesTooEarly,
   decodeEntities,
   extractPageChunks,
   adaptRequestForModel,
@@ -1289,7 +1290,7 @@ const moment = (over = {}) => ({ count: 1, last: false, spoke: true, stage: null
 
 Deno.test("each follow-up gets the job its moment calls for", () => {
   assert(followUpJob(moment()).includes("PICK UP THEIR THREAD"), "first");
-  for (const [lastWords, job] of [["I sleep hot. Will this be too warm?", "STAY WITH THEIR DOUBT"], ["is it itchy?", "STAY WITH THEIR DOUBT"],
+  for (const [lastWords, job] of [["I sleep hot. Will this be too warm?", "SETTLE THEIR DOUBT"], ["is it itchy?", "SETTLE THEIR DOUBT"],
     ["is it too expensive?", "PICK UP THEIR THREAD"], ["which one suits a bright room?", "PICK UP THEIR THREAD"]]) {
     assert(followUpJob(moment({ lastWords })).includes(job), "first, after: " + lastWords);
   }
@@ -1365,6 +1366,7 @@ Deno.test("the same point in new words: what is asked, and which answers count",
   assertEq(read(two, row(1, false), row(2, true)).line, "It includes duties, 1.5 lb and all.", "a repeat at the end is cut");
   assertEq(read(two, row(1, true), row(2, false)).point, "the trial", "a repeat may not lead into something new");
   untouched(read(two, row(1, false), row(2, false)), "all new");
+  assertEq(read("Take your time with it. You can sleep under it for 30 nights.", row(1, false), row(2, true)).point, "the trial", "a cut may not leave filler");
   assertEq(read(two, row(1, true), row(2, true)).point, "the trial", "nothing new: blocked, with the point");
   assertEq(read("Try it for 30 nights. Shall I show you the colors?", row(1, true), row(2, false)).point, "the trial", "a question does not rescue a repeat");
   untouched(read(two, row(1, true, " "), row(2, true, "")), "no earlier words, no block");
@@ -1372,6 +1374,12 @@ Deno.test("the same point in new words: what is asked, and which answers count",
   for (const broken of [undefined, null, {}, { sentences: "no" }, { sentences: [null, {}] }]) {
     untouched(readRetell(two, broken), "fails open");
   }
+});
+
+Deno.test("a follow-up before the last may not close the conversation", () => {
+  assert(closesTooEarly("Thank you for stopping by. How likely are you to recommend us? {{nps}} {{action:snooze}}"), "the survey");
+  assert(closesTooEarly("The door is open. {{action:snooze}}"), "the wind-down button");
+  assert(!closesTooEarly("You can sleep under it for 30 nights. {{reply:Tell me more}} {{action:commission}}"), "chips and the order button are fine");
 });
 
 Deno.test("a promise about skin or health is caught, an open question about it is not", () => {

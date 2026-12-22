@@ -178,7 +178,7 @@ every knob to the admin card that owns it.*
   | line | job |
   | --- | --- |
   | 1st | **Pick up their thread**: something the answer left out that they would ask for next, or an easy choice |
-  | 1st, after a doubt | **Stay with their doubt**: one statement that helps them settle it; no choice of versions, no ordering |
+  | 1st, after a doubt | **Help them settle their doubt**: how to try it and return it, or a fact on that point; no choice of versions, no ordering |
   | 2nd, browsing or engaged | **Help them choose**: one recommendation with a reason from what they said; if one was already made, the trial, the delivery time or what the price covers, whichever they have not heard |
   | 2nd, evaluating or objecting | **Clear the likely doubt**: what the price covers, how returns work, how long it lasts |
   | 2nd, ready | **Make it easy**: the next step and the button for it |
@@ -220,6 +220,10 @@ every knob to the admin card that owns it.*
 
   Offered silence after a price question, it took it in 8 of 8 replays with plenty
   untold. Made to speak after a doubt, it gave washing tips to someone who sleeps hot.
+
+  **Only the last line may close.** An earlier follow-up that carries the survey or
+  the wind-down button is blocked in code (`closesTooEarly`), unless the action
+  table chose that close.
 
   **A silent turn is still a turn.** When a follow-up holds, the widget moves on to
   the next job, so a silence costs at most three requests and the goodbye still

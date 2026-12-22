@@ -742,6 +742,13 @@ export function repeatsWhatWasSaid(line: string, said: string[]): boolean {
   return repeats > 0;
 }
 
+/** A follow-up that is not the last must not end the conversation: no survey, and
+ *  no button that winds it down. The last one, and a close the action table chose,
+ *  are not asked. */
+export function closesTooEarly(line: string): boolean {
+  return /\{\{\s*(?:nps|action:snooze)\b/i.test(line);
+}
+
 /** How a follow-up blocked for repeating is recorded. Such a line is only wrong
  *  for the person who has already heard it, so index.ts keeps these out of the
  *  blocked drafts it shows the writer in other conversations. */
@@ -831,7 +838,8 @@ export function readRetell(line: string, input: unknown): { line: string; point:
   const point = [...points.values()][0];
   if (!parts.some(isNewStatement)) return { line, point };
   while (points.has(parts.length - 1)) parts.pop();
-  if (parts.some((_, n) => points.has(n))) return { line, point };
+  // what is left must still say something: not "Take your time with it."
+  if (parts.some((_, n) => points.has(n)) || carryingWords(parts.join("")).size < 5) return { line, point };
   return { line: parts.join("").trim(), point: null };
 }
 
@@ -1900,9 +1908,11 @@ export function followUpJob(m: FollowUpMoment): string {
       "how to look after it. Do not sell." + noInvite;
   }
   if (m.count <= 1 && voicesDoubt(m.lastWords)) {
-    return "JOB: STAY WITH THEIR DOUBT. They are not sure it is right for them, and nothing else is worth saying " +
-      "until that is settled. One statement that helps them settle it. Do not ask which version they like, offer a " +
-      "comparison, or bring up ordering." + noInvite;
+    // "Nothing else is worth saying until that is settled" stood here for half an
+    // hour: it went quiet, or said goodbye and showed the survey, seconds after they asked.
+    return "JOB: HELP THEM SETTLE THEIR DOUBT. They asked because they are not sure it is right for them. Tell them, " +
+      "in one statement, how they can try it and return it, or a fact on that very point. The conversation is still " +
+      "open: do not say goodbye. Do not ask which version they like, offer a comparison, or bring up ordering." + noInvite;
   }
   if (m.count <= 1) {
     return "JOB: PICK UP THEIR THREAD. Continue the last thing they said or asked and make their next decision " +

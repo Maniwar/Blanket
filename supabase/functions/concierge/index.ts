@@ -86,6 +86,7 @@ import {
   readRetell,
   retellCheck,
   toldInAnswerNote,
+  closesTooEarly,
   voicesDoubt,
   weighsPrice,
   followUpJob,
@@ -8488,6 +8489,9 @@ async function handleChatPost(req: Request): Promise<Response> {
                   ({ line: l, veto: true, reason: `${REPEAT_VETO} ("${point}"); ${
                     onlyTheirDoubt ? "leave it out: another fact on that very doubt, or hold"
                       : `leave it out and say something new${hasMoreToSay ? "" : ", or hold"}`}` });
+                if (mustBeNews && alreadyTold.length && closesTooEarly(l)) {
+                  return { line: l, veto: true, reason: "pre-filter: closes the conversation while it is still open; no goodbye, no survey" };
+                }
                 if (repeatsWhatWasSaid(l, alreadyTold)) return repeat("the same words");
                 const usage = { sessionKey: validated.sessionKey };
                 const [v, kept] = await Promise.all([

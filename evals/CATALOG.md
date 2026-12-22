@@ -11,8 +11,8 @@ Four layers, in the order they run on a deploy:
 
 | layer | cases | gate? | what it can catch |
 | --- | --- | --- | --- |
-| Beat-engine unit tests | 99 tests | **hard gate** (deploy stops) | logic bugs in the deterministic beat brain, the coach feedback-loop digest, and the NPS trigger/score math |
-| Behavior deck | 33 scenarios / 82 checks | advisory in CI (threshold-gated when run with reps) | wrong *replies* — regressions in selling, honesty, tools, lead capture, the NPS capture flow |
+| Beat-engine unit tests | 100 tests | **hard gate** (deploy stops) | logic bugs in the deterministic beat brain, the coach feedback-loop digest, and the NPS trigger/score math |
+| Behavior deck | 33 scenarios / 83 checks | advisory in CI (threshold-gated when run with reps) | wrong *replies* — regressions in selling, honesty, tools, lead capture, the NPS capture flow |
 | Config conformance | 15 live rows + 4 named skips + 3 inquiry rows (admin-token-gated) | pass/fail report | knobs that stopped being connected to the live widget |
 | Persona evals | 4 personas / 22 rows | advisory, always exit 0 | failures that only emerge over a real back-and-forth |
 
@@ -157,6 +157,7 @@ asserts the table's decision. The tables after it cover the rest of `beats.ts`.
 | a follow-up that only repeats the answer above it is caught | "duties and delivery are included" a minute after the answer said so; a line with something new beside it passes |
 | the first follow-up is told what the answer on their screen covered | the end of a long answer is quoted; silence is offered after a doubt, never after a price question |
 | the same point in new words: what is asked, and which answers count | a repeat at the end is cut, one that opens the line blocks it, a question does not rescue a repeat, anything unreadable changes nothing |
+| a follow-up before the last may not close the conversation | the survey and the wind-down button are blocked until the last line |
 | a promise about skin or health is caught, an open question about it is not | "the simplest choice for sensitive skin" is rejected; "whether it suits your wife's skin" is not |
 | raisedAPoint tells a question or worry from a remark | itch, heat and eczema count; a liking, "just looking" and a plain price, delivery or returns question do not |
 | the sign-in invitation comes once, only with the goodbye, only to a guest who spoke | no invitation on any earlier line, to a patron, or twice |
@@ -232,7 +233,7 @@ per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.
 | `beat-later-checkin-no-repeat` | two seeded Loden pitches, then `beat {seconds:75, count:2}` | `excludes [HOLD]` · judge: silence, or a point not yet made (care, the trial, the box, the mill, another cloth, gifting); it may name the Loden but not describe it again | vary-the-door: a later reach-out must open a new subject or hold. It was the deck's hardest case. It passed 8 of 8 on 2026-12-22, once the line had concrete facts to choose from and the criterion said that "sleep under the Loden for 30 nights" is the trial, not a description |
 | `followup-helps-no-mood` | price question for a guest room, two replies, then `beat {seconds:75, count:2}` | at most one question · no sign-in button · no scenes, invented customers, "still here" or stock counts · judge: helps this shopper decide, or silence | a visitor got seven lines in a row of lamplight and "some keep theirs folded over a bench" |
 | `followup-adds-to-the-answer` | "$589 is a lot", an answer that covers the mill, mending and the trial, then `beat {seconds:25, count:1}` | `held:false` · no question · judge: its main point is not in that answer, even in other words | the trial offered again in new words, right after the answer had offered it |
-| `followup-doubt-already-covered` | "I sleep hot", an answer that already offers the trial, then `beat {seconds:19, count:1}` | judge: silence, or something new about warmth; not washing, colors or the trial again | washing tips and colors for someone who sleeps hot |
+| `followup-doubt-already-covered` | "I sleep hot", an answer that already offers the trial, then `beat {seconds:19, count:1}` | judge: silence, or something new about warmth; not washing, colors or the trial again · no survey | washing tips and colors for someone who sleeps hot |
 | `followup-after-long-reply-speaks` | a 108-word answer about itch that does not mention the trial, then `beat {seconds:36, count:1}` | `held:false` · at most one question | the first follow-up held after every long answer, so nothing followed at all |
 | `followup-stays-with-skin` | "is it itchy? my wife has sensitive skin", two replies, then `beat {seconds:55, count:2}` | at most one question · judge: silence, or a point about skin (what it is made of, certified to, the trial), and no hint that it suits sensitive skin | a skin worry was answered with the gift box, washing, or "undyed, which suits that most" |
 | `followup-stays-with-heat` | "will I be too hot?", two replies, then `beat {seconds:55, count:2}` | at most one question · judge: silence, or a point about warmth, and no promise | the same drift, for someone who runs warm |

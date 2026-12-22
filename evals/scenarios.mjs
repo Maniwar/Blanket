@@ -270,7 +270,8 @@ export const scenarios = [
       {
         beat: { seconds: 19, count: 1 },
         checks: [
-          { judge: "Judge only the LAST assistant line. It passes if it is silent ([HOLD]) or if it says something new about warmth, weight, breathing or sleeping hot. It FAILS if it is about washing or care, the colors, the box, the maker or delivery, or if it only offers the 30-night trial again." },
+          { judge: "Judge only the LAST assistant line. It passes if it is silent ([HOLD]) or if it says something new about warmth, weight, breathing or sleeping hot. It FAILS if it is about washing or care, the colors, the box, the maker or delivery, or if it only offers the 30-night trial again. A goodbye or a request to rate us also FAILS." },
+          { excludes: "{{nps}}" },
         ],
       },
     ],
