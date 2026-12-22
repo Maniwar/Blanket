@@ -65,6 +65,10 @@ node evals/judge-calibration.mjs --reps 3   # does the judge get known answers r
 Exit code is `0` if every check meets the threshold, `1` otherwise — so it drops
 straight into CI.
 
+Every run spends the concierge's own per-visitor rate limit, so the whole deck
+several times over will hit it. Checks that never ran show as `SKIP … rate limited`;
+use `--filter` to run a few scenarios many times.
+
 **Without a deploy:** GitHub → Actions → **Behavior Evals** → Run workflow. Name the
 scenarios (comma-separated, blank for all) and how many times to run each. It
 calibrates the judge first. The deploy itself runs every scenario once, which shows

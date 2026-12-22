@@ -6916,6 +6916,11 @@ async function runScenarios(list) {
         try {
           out = await evalPostTurn(messages, sc.context, sessionKey, sc.signed_in, token);
         } catch (e) {
+          /* the concierge's own rate limit is not a wrong reply: show it as not run */
+          if (/HTTP 429/.test(e.message)) {
+            (turn.checks || []).forEach(function (c) { keyOf(sc.name, evalDescribe(c)).skipped = 'rate limited, not run; try again in a few minutes'; });
+            break;
+          }
           (turn.checks || []).forEach(function (c) { keyOf(sc.name, evalDescribe(c)).total++; });
           keyOf(sc.name, '(request)').fails.push(e.message);
           keyOf(sc.name, '(request)').total++;

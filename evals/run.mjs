@@ -153,6 +153,12 @@ async function runScenario(sc, agg) {
         out = await postTurn(messages, context, sessionKey);
       } catch (e) {
         console.error(`  ! ${sc.name} rep ${rep + 1}: request failed — ${e.message}`);
+        // The concierge's own rate limit says nothing about its replies: report
+        // the check as not run. (It is per address, over ten minutes: use --filter.)
+        if (/HTTP 429/.test(e.message)) {
+          for (const c of (turn.checks || [])) key(agg, sc.name, describe(c)).skipped = "rate limited — not run";
+          break;
+        }
         // count all this turn's checks as failures for this rep
         for (const c of (turn.checks || [])) key(agg, sc.name, describe(c)).total++;
         break;
@@ -256,6 +262,8 @@ async function main() {
   }
   console.log("─".repeat(63));
   if (!anyScored) { console.log("No checks scored."); process.exit(0); }
+  const notRun = Object.values(agg).filter((x) => /rate limited/.test(x.skipped)).length;
+  if (notRun) console.log(`${notRun} check(s) lost at least one run to the rate limit; the rates above leave those runs out.`);
   console.log(failed === 0 ? "All checks met the threshold ✅" : `${failed} check(s) below ${THRESHOLD * 100}% ⚠️`);
   process.exit(failed === 0 ? 0 : 1);
 }

@@ -5641,9 +5641,10 @@ async function bakeStarters(force: boolean): Promise<{ statuses: BakeStatus[]; b
             "question. Answer in a warm, brief, plain voice (1-4 short sentences) using ONLY the HOUSE " +
             "KNOWLEDGE below — never invent facts, numbers, prices, or policies, and never sweeten a " +
             "policy with a promise the knowledge does not make ('no questions asked'). Answer the " +
-            "question that was asked and stop. When it asks the PRICE: the number with what it includes, " +
-            "then exactly ONE reason it is worth it; a second reason reads as defending the number, and " +
-            "size, materials, delivery time, and trial were not asked for. Verdicts: 'live' when a " +
+            "question that was asked and stop. When it asks the PRICE, write two sentences and no more: the " +
+            "number with what it includes, then ONE reason it is worth it. One reason means one claim, " +
+            "with no 'and' joining a second to it; a second reason reads as defending the number. Size, " +
+            "materials, delivery time, and trial were not asked for. Verdicts: 'live' when a " +
             "correct answer needs live state (availability, open slots, remaining counts, or a specific " +
             "customer's own orders); 'ungroundable' when the knowledge cannot fully answer; else 'ok'. " +
             "kb_slug = the [slug] of the ONE knowledge entry that most grounds your answer, or '' if no " +
@@ -7834,8 +7835,10 @@ async function handleChatPost(req: Request): Promise<Response> {
       system.push({
         type: "text",
         text: "\n\n[SURVEY — the visitor just rated the session " + npsScoreIn + "/10 by tapping the " +
-          "scale. Thank them warmly in ONE short line and ask what made them give that score — " +
-          "nothing else. Never repeat or evaluate the number, and never mention scores again after this.]",
+          "scale. Reply with one short, warm line of thanks and one open question: what made them " +
+          "give that score. Nothing else: do not repeat the number or say whether it is good, do not " +
+          "guess at reasons for them to pick from, do not ask what would have made it higher. Never " +
+          "mention scores again after this.]",
       });
       if (!npsQaSession) {
         const npsCfgCap = npsConfigFrom(data.config);
