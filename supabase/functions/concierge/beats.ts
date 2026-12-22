@@ -1640,8 +1640,9 @@ export function followUpJob(m: FollowUpMoment): string {
   if (!m.spoke) {
     return "JOB: BE USEFUL ABOUT WHAT THEY ARE READING. They have not said anything yet. Give one fact from " +
       "KNOWLEDGE about the very thing on their screen, the one that would help someone decide about it: washing " +
-      "if they are reading about care, how the choices differ if they are looking at them. Do not bring up the " +
-      "price unless that is what they are reading about. You may add what you can help with." + noInvite;
+      "only if they are reading about care, how the choices differ if they are looking at them, what happens " +
+      "after ordering or how returns work if they are at the order form. Do not bring up the price unless that " +
+      "is what they are reading about. You may add what you can help with." + noInvite;
   }
   if (m.last) {
     return "JOB: LEAVE WELL. This is your last line before you go quiet. One short sentence, the way " +
