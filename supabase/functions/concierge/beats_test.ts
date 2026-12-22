@@ -1359,7 +1359,8 @@ Deno.test("the same point in new words: what is asked, and which answers count",
   const read = (line: string, ...sentences: unknown[]) => readRetell(line, { sentences });
   const untouched = (got: unknown, why: string) => assertEq(JSON.stringify(got), JSON.stringify({ line: two, point: null }), why);
   assertEq(read(two, row(1, false), row(2, true)).line, "It includes duties, 1.5 lb and all.", "a repeat at the end is cut");
-  untouched(read(two, row(1, true), row(2, false)), "a known point may lead into a new one");
+  assertEq(read(two, row(1, true), row(2, false)).point, "the trial", "a repeat may not lead into something new");
+  untouched(read(two, row(1, false), row(2, false)), "all new");
   assertEq(read(two, row(1, true), row(2, true)).point, "the trial", "nothing new: blocked, with the point");
   assertEq(read("Try it for 30 nights. Shall I show you the colors?", row(1, true), row(2, false)).point, "the trial", "a question does not rescue a repeat");
   untouched(read(two, row(1, true, " "), row(2, true, "")), "no earlier words, no block");

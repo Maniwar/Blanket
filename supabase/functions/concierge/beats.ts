@@ -807,10 +807,11 @@ export function retellCheck(line: string, said: string[]): Record<string, unknow
 }
 
 /** What to do with a draft, given that comparison. A repeat at the end is cut and
- *  the rest is sent; one that leads into a new fact stays. With no new statement
- *  left (a question alone doesn't count beside a repeat) the line is blocked, and
- *  `point` says what was repeated. Anything unreadable leaves the line as it was,
- *  and a repeat with no earlier words behind it doesn't count. */
+ *  the rest is sent. Any other repeat blocks the line, and `point` says what was
+ *  repeated: allowed to lead into something new, it opened two of three follow-ups
+ *  on the live page with the trial or the duties again. A question alone does not
+ *  rescue a repeat either. Anything unreadable leaves the line as it was, and a
+ *  repeat with no earlier words behind it doesn't count. */
 export function readRetell(line: string, input: unknown): { line: string; point: string | null } {
   const rows = (input as { sentences?: unknown } | null | undefined)?.sentences;
   const parts = sentencesOf(line);
@@ -822,8 +823,10 @@ export function readRetell(line: string, input: unknown): { line: string; point:
   }
   if (!points.size) return { line, point: null };
   const isNewStatement = (s: string, n: number) => !points.has(n) && !/\?/.test(s.replace(/\{\{[^{}]*\}\}/g, ""));
-  if (!parts.some(isNewStatement)) return { line, point: [...points.values()][0] };
+  const point = [...points.values()][0];
+  if (!parts.some(isNewStatement)) return { line, point };
   while (points.has(parts.length - 1)) parts.pop();
+  if (parts.some((_, n) => points.has(n))) return { line, point };
   return { line: parts.join("").trim(), point: null };
 }
 

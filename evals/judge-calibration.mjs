@@ -162,6 +162,8 @@ const RETELLS = [
   { said: [PRICE], repeats: true, line: "You can try it before you decide: sleep under it for 30 nights, and if it isn't right, return it clean for a full refund." },
   { said: [PRICE], repeats: true, line: "If anything wears or tears over the years, the mill repairs it, so it is not a blanket you replace." },
   { said: [ITCH], repeats: true, line: "If it is the feel you are unsure of, she can sleep under it for a few nights and decide. Would you like to see the Loden and the Graphit side by side?" },
+  { said: [ITCH], repeats: true, line: "If you want to test it on her own skin first, the trial is built for that: she sleeps under it, and if it isn't right, it goes back clean for a full refund. The $589 already includes duties and U.S. delivery, so nothing is owed on arrival." },
+  { said: [PRICE], repeats: true, line: "The mill mends it for life, so a pulled thread is not the end of it. It is woven to order and reaches your door in three to five weeks." },
   { said: [PRICE], repeats: false, line: "The $589 includes duties and U.S. delivery, so nothing is owed when it arrives. And you can sleep under it for 30 nights and send it back clean for a full refund.",
     sends: "The $589 includes duties and U.S. delivery, so nothing is owed when it arrives." },
   { said: [ITCH], repeats: false, line: "If it helps, the Ungefärbt is the undyed fleece, so there is no dye in the cloth at all." },

@@ -204,8 +204,8 @@ every knob to the admin card that owns it.*
   spoke, the long answer included. The model gets one rewrite, then stays quiet.
   That compares words. For the same point in **new** words, a small model
   (`retellCheck`) compares each sentence with those earlier lines, beside the judge,
-  so it adds no wait. A repeat at the end is cut and the rest is sent. A line with
-  no new statement in it is blocked. Before this (2026-12-22), about half of the
+  so it adds no wait. A repeat at the end is cut and the rest is sent. A line that
+  opens with a repeat, or has no new statement in it, is rewritten once. Before this (2026-12-22), about half of the
   first follow-ups after a price or itch question offered the same trial again.
 
   **The 1st line knows what the answer said** (`toldInAnswerNote`). What it does next

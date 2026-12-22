@@ -7523,6 +7523,8 @@ async function handleChatPost(req: Request): Promise<Response> {
   let mustBeNews = false;
   // a blocked first follow-up on the price is redrafted, never offered silence
   let hasMoreToSay = false;
+  // a doubt the answer may have covered: a new fact about something else is no help
+  let onlyTheirDoubt = false;
   if (isNudge) {
     const secs = typeof nudge!.seconds === "number" ? Math.round(nudge!.seconds) : 40;
     const cnt = typeof nudge!.count === "number" ? nudge!.count : 1;
@@ -7577,6 +7579,7 @@ async function handleChatPost(req: Request): Promise<Response> {
     // only a question that can be fully answered offers silence on the first beat
     hasMoreToSay = spoke && !goodbye && cnt <= 1 && weighsPrice(lastWords);
     const mayRunDry = cnt <= 1 && spentNote.includes("set speak to false");
+    onlyTheirDoubt = mayRunDry;
     // The Sales Ledger decides this beat's action — numbers, not guessing.
     // Signed-out or any failure → null → the prompt's own judgment applies.
     let beatDecision: BeatDecision | null = null;
@@ -8479,7 +8482,9 @@ async function handleChatPost(req: Request): Promise<Response> {
               // the line comes back too: a repeat at its end is cut, not rewritten
               const judged = async (l: string): Promise<{ veto: boolean; reason: string; floored?: string; line: string }> => {
                 const repeat = (point: string) =>
-                  ({ line: l, veto: true, reason: `${REPEAT_VETO} ("${point}"); say something your lines above leave out${hasMoreToSay ? "" : ", or hold"}` });
+                  ({ line: l, veto: true, reason: `${REPEAT_VETO} ("${point}"); ${
+                    onlyTheirDoubt ? "leave it out: another fact on that very doubt, or hold"
+                      : `leave it out and say something new${hasMoreToSay ? "" : ", or hold"}`}` });
                 if (repeatsWhatWasSaid(l, alreadyTold)) return repeat("the same words");
                 const usage = { sessionKey: validated.sessionKey };
                 const [v, kept] = await Promise.all([
