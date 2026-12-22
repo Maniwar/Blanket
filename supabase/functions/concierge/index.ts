@@ -7509,11 +7509,15 @@ async function handleChatPost(req: Request): Promise<Response> {
     // an older widget doesn't, so the third line is taken as the last.
     const lastFollowUp = typeof nudge!.last === "boolean" ? nudge!.last : cnt >= 3;
     const unansweredAsk = unansweredAskLocal || recall.pendingAsk;
-    const crossNote = recall.note;
+    // The goodbye goes back to THEIR subject on purpose, so none of the "already
+    // said, find another subject" rules below apply to it. With them in place it
+    // offered "the care" to someone who had asked about a skin allergy.
+    const goodbye = spoke && lastFollowUp;
+    const crossNote = goodbye ? "" : recall.note;
     // A later check-in marks what its own unanswered lines already covered
     // (spentDoorsNote, beats.ts). crossNote does this for a signed-in patron
     // from the server log; without it, the client transcript is the record.
-    const spentNote = !crossNote && cnt >= 2
+    const spentNote = !goodbye && !crossNote && cnt >= 2
       ? spentDoorsNote(trailingRun.map((m) => typeof m.content === "string" ? m.content : ""), SUBJECT_NAMES)
       : "";
     // The Sales Ledger decides this beat's action — numbers, not guessing.
@@ -7577,7 +7581,7 @@ async function handleChatPost(req: Request): Promise<Response> {
           ledger,
           dataForBeat.config?.beat_actions as Record<string, { enabled?: boolean }> | undefined,
           {
-            lastFollowUp: spoke && lastFollowUp,
+            lastFollowUp: goodbye,
             restHours: proposalRestHoursFrom(dataForBeat.config?.outreach),
             proactiveStyle: proactiveStyleFrom(dataForBeat.config),
             briefs: proposalBriefsFrom(dataForBeat.config),
@@ -7690,7 +7694,7 @@ async function handleChatPost(req: Request): Promise<Response> {
       : "";
     // Anti-orbit: successive follow-ups must move, not circle. The spent note
     // above quotes what was said; this only binds it.
-    const doorNote = cnt >= 2
+    const doorNote = !goodbye && cnt >= 2
       ? " You have already followed up since they last spoke. Do not return to a subject you raised then."
       : "";
     const groundNote = signedIn
@@ -7710,6 +7714,12 @@ async function handleChatPost(req: Request): Promise<Response> {
     // The table held and this isn't the live-exchange beat: the hold stands alone,
     // with no job beside it inviting the model to speak.
     const tableHolds = beatDecision?.action === "HOLD" && !hotExchange;
+    const theirWords = goodbye
+      ? [...validated.messages].reverse().find((m) => m.role === "user")?.content
+      : null;
+    const saidNote = typeof theirWords === "string" && theirWords.trim()
+      ? ` SUBJECT is what they last wrote about: "${maskContacts(theirWords.trim()).slice(0, 240)}".`
+      : "";
     const decision = tableHolds ? "" : (tableChose ? "" : followUpJob({
       count: cnt, last: lastFollowUp, spoke, stage, signedIn,
       invitedBefore: validated.messages.some((m) =>
@@ -7732,7 +7742,7 @@ async function handleChatPost(req: Request): Promise<Response> {
       role: "user",
       content:
         `[Context note, not the shopper's words: they have been quiet about ${secs} seconds ` +
-        `(check-in #${cnt}). Follow your ENGAGEMENT & PACING procedure.${crossNote}${spentNote}${askGuard}${doorNote}${groundNote} ${decision}${actionBrief}${houseNote}${beatNotes} ` +
+        `(check-in #${cnt}). Follow your ENGAGEMENT & PACING procedure.${crossNote}${spentNote}${askGuard}${doorNote}${groundNote} ${decision}${saidNote}${actionBrief}${houseNote}${beatNotes} ` +
         `Do not greet them again as if they just arrived.]`,
     });
   }

@@ -184,6 +184,8 @@ every knob to the admin card that owns it.*
   | 2nd, already ordered | **Look after them**: what happens next, no selling |
   | last | **Leave well**: one short goodbye about what they were weighing, no question, no pitch |
 
+  The goodbye is exempt from vary-the-door: it is given the shopper's last message
+  and names that subject.
   The widget sends `nudge.last` when its budget ends with this line. The sign-in
   invitation comes **once**, with the goodbye, to a guest who has spoken and has
   not been asked before. A guest who has not typed gets one useful line after the
