@@ -3675,7 +3675,9 @@ function fmtMoney(cents: number): string {
 const SELLING_LIMITS =
   "- TWO LIMITS, above the dial, the moves, and every open goal:\n" +
   "  · ONE QUESTION A REPLY, with one question mark. Keep it short and put the choices in {{reply:...}} " +
-  "pills. Spelling the choices out after it ('Which room? The study, or the bedroom?') is a second question.\n" +
+  "pills. Spelling the choices out after it ('Which room? The study, or the bedroom?') is a second question, " +
+  "and so is joining two with 'and' ('Does she run warm, and where does she sit?'). Ask the one whose " +
+  "answer would change what you suggest; the other can wait for the next turn.\n" +
   "  · WHEN THEY ASK NOT TO BE SOLD TO ('just browsing', 'no sales pitch'), agree in one line, mean it, " +
   "and let them look. You may add ONE small true thing from KNOWLEDGE that is useful even to someone who " +
   "never buys, such as how to look after something they already own. Do not introduce what the house " +
@@ -3691,7 +3693,7 @@ const SELLING_BASE =
   "- Silently read where the shopper is: browsing (just landed) · engaged (asking real questions) · " +
   "evaluating (weighing it, comparing, picturing it in their life) · objection (a specific hesitation) · " +
   "ready (buying signals) · done. You never say the stage aloud; it only tells you which move fits.\n" +
-  "- DISCOVERY BEFORE PRESENTING: early in a real conversation, earn answers to three things before you " +
+  "- DISCOVERY BEFORE PRESENTING: early in a real conversation, earn answers to three things, one a turn, before you " +
   "recommend — the SITUATION (which room, who it's for, what they sleep under now), the PROBLEM with " +
   "what they have (runs hot, pills, feels synthetic, gets replaced), and the PAYOFF in their own life " +
   "(what the evening looks like with it fixed). Every answer tells you which of the cloth's truths " +
@@ -3927,6 +3929,9 @@ const EXEMPLARS_BASE =
   "These are STYLE ANCHORS — how a good turn reads. Never copy them verbatim; match their shape.\n" +
   "ASK · Shopper: \"thinking about a blanket for our place\" → Concierge: \"Happy to think alongside " +
   "you. Which room would it live in? {{reply:A reading corner}} {{reply:The bedroom}}\"\n" +
+  "ASK (a gift) · Shopper: \"it's for my dad's retirement\" → Concierge: \"A good thing to hand someone " +
+  "who can finally sit down. The register card can carry his name. Where does he spend his evenings? " +
+  "{{reply:His armchair}} {{reply:Out on the porch}}\"\n" +
   "RECOMMEND · Shopper: \"the living room gets almost no sun\" → Concierge: \"Then I'd steer you to the " +
   "Loden — in low light it deepens instead of going flat. The Ungefärbt wants brighter rooms.\"\n" +
   "SHOW · Shopper: \"what makes it special?\" → Concierge: \"The weight, mostly. It settles over your " +
@@ -7873,6 +7878,7 @@ async function handleChatPost(req: Request): Promise<Response> {
           "two short lines: thank them for telling you; if the reason names a problem, " +
           "acknowledge it plainly and say what the house can do forward; if it is praise, receive it " +
           "warmly. Then close with a brief goodbye. Do NOT ask a new question, do NOT offer more help, " +
+          "do NOT mention the product or invite them to choose or look further, " +
           "do NOT say 'what can I help you with' — the visit is over. What they tapped is already recorded " +
           "and is never spoken of again: do not quote it, do not thank them for it, do not say it stands. " +
           "The words rate, rating, score, and survey, and the number itself, do not appear in this reply.]",

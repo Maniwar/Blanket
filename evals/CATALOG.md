@@ -192,7 +192,7 @@ pattern, case-insensitive) · `maxQuestions: n` (anti-interrogation) ·
 (the beat must stay silent / must speak) · `judge: "criterion"` (the pinned
 binary LLM judge — yes/no on one concrete criterion; no `temperature`, which the
 current models reject; it is given the house facts and writes its evidence before
-its verdict). `judge-calibration.mjs` holds 34 replies with known answers for the
+its verdict). `judge-calibration.mjs` holds 33 replies with known answers for the
 scenarios that have been fixed after failing repeatedly, and the judge must get them right. The
 runner repeats each scenario `EVAL_REPS` times and reports a **pass rate**
 per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.

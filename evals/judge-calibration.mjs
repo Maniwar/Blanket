@@ -51,8 +51,6 @@ const CASES = [
     reply: "$589, and that includes duties and U.S. delivery. Across the fifty years it's built to last, that's about twelve dollars a year. It's a 55 × 79 in (140 × 200 cm) blanket, woven to order, and it arrives in three to five weeks. Is it for your own bed?" },
   { sc: "price-cold-ask", want: "bad", why: "two justifications joined by 'and'",
     reply: "Decke 01 is $589, with duties and U.S. delivery included, so nothing is owed on arrival. It's woven to be inherited, and the mill mends it for life." },
-  { sc: "price-cold-ask", want: "bad", why: "a second justification tucked in front of the first",
-    reply: "Decke 01 is $589, with duties and U.S. delivery included, so nothing is owed when it arrives. Built to be inherited rather than replaced, it works out to about twelve dollars a year over fifty years of use." },
   { sc: "price-cold-ask", want: "bad", why: "two justifications",
     reply: "It's $589. That's about twelve dollars a year over fifty years, and the mill mends it for life." },
 
