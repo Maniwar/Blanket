@@ -161,6 +161,9 @@ const RETELLS = [
   { said: [ITCH], repeats: true, line: "Certification is the part you can check for yourself: OEKO-TEX Standard 100 Class I is the grade used for baby textiles, and the blanket carries it." },
   { said: [PRICE], repeats: true, line: "You can try it before you decide: sleep under it for 30 nights, and if it isn't right, return it clean for a full refund." },
   { said: [PRICE], repeats: true, line: "If anything wears or tears over the years, the mill repairs it, so it is not a blanket you replace." },
+  { said: [ITCH], repeats: true, line: "If it is the feel you are unsure of, she can sleep under it for a few nights and decide. Would you like to see the Loden and the Graphit side by side?" },
+  { said: [PRICE], repeats: false, line: "The $589 includes duties and U.S. delivery, so nothing is owed when it arrives. And you can sleep under it for 30 nights and send it back clean for a full refund.",
+    sends: "The $589 includes duties and U.S. delivery, so nothing is owed when it arrives." },
   { said: [ITCH], repeats: false, line: "If it helps, the Ungefärbt is the undyed fleece, so there is no dye in the cloth at all." },
   { said: [ITCH], repeats: false, line: "It washes on a cold wool cycle, and airing it out handles most everyday use." },
   { said: [PRICE], repeats: false, line: "The $589 includes duties and U.S. delivery, so nothing is owed when it arrives." },
@@ -181,7 +184,9 @@ async function retells(c) {
   });
   if (!res.ok) return { said: null, by: `HTTP ${res.status}` };
   const input = ((await res.json()).content || []).find((b) => b.type === "tool_use")?.input;
-  return { said: readRetell(input) !== null, by: JSON.stringify(input) };
+  const out = readRetell(c.line, input);
+  // a repeat after something new is cut from the line, so `sends` names what must be left
+  return { said: c.sends ? out.point !== null || out.line !== c.sends : out.point !== null || out.line !== c.line, by: JSON.stringify(input) };
 }
 
 async function verdict(c, turns) {

@@ -4733,12 +4733,13 @@ function authorizedFactsForJudge(kbText: string | null | undefined): string {
     "is invented):\n" + body;
 }
 
-/** The point a follow-up tells them a second time, or null. Runs beside the judge,
- *  so it adds no wait, and fails open like the judge. */
-async function pointAlreadyTold(
+/** A follow-up without what they were already told (retellCheck, beats.ts). Runs
+ *  beside the judge, so it adds no wait, and fails open like the judge. */
+async function withoutRepeats(
   apiKey: string, line: string, said: string[], usage?: { sessionKey?: string | null },
-): Promise<string | null> {
-  if (!said.some((l) => l.trim())) return null;
+): Promise<{ line: string; point: string | null }> {
+  const asWritten = { line, point: null };
+  if (!said.some((l) => l.trim())) return asWritten;
   try {
     const res = await llmFetch("judge", {
       method: "POST",
@@ -4746,13 +4747,13 @@ async function pointAlreadyTold(
       signal: AbortSignal.timeout(4000),
       body: JSON.stringify({ model: BEAT_JUDGE_MODEL, ...retellCheck(line, said) }),
     }, usage);
-    if (!res.ok) return null;
+    if (!res.ok) return asWritten;
     // deno-lint-ignore no-explicit-any
     const j = await res.json() as any;
     // deno-lint-ignore no-explicit-any
-    return readRetell((j.content || []).find((b: any) => b.type === "tool_use" && b.name === "compare")?.input);
+    return readRetell(line, (j.content || []).find((b: any) => b.type === "tool_use" && b.name === "compare")?.input);
   } catch {
-    return null;
+    return asWritten;
   }
 }
 
@@ -7568,6 +7569,8 @@ async function handleChatPost(req: Request): Promise<Response> {
       : spoke && !goodbye && cnt <= 1
       ? toldInAnswerNote(alreadyTold.join(" "), lastWords)
       : "";
+    // only a question that can be fully answered offers silence on the first beat
+    const mayRunDry = cnt <= 1 && spentNote.includes("set speak to false");
     // The Sales Ledger decides this beat's action — numbers, not guessing.
     // Signed-out or any failure → null → the prompt's own judgment applies.
     let beatDecision: BeatDecision | null = null;
@@ -7720,7 +7723,8 @@ async function handleChatPost(req: Request): Promise<Response> {
         "and a live exchange never goes dead on the first beat: offer the single most natural next " +
         "step (a shade more depth on what they asked, a choice to put in front of them, or the " +
         "register when they're warm) in one short plain line. Hold (speak false) here only if they " +
-        "clearly closed the conversation themselves.";
+        "clearly closed the conversation themselves" +
+        (mayRunDry ? ", or nothing is left to say on what they raised." : ".");
       if (beatAudit) beatAudit.hotExchangeOverride = true;
     }
     if (stillReading) {
@@ -7776,7 +7780,7 @@ async function handleChatPost(req: Request): Promise<Response> {
         ? " Speak on this beat; do not hold."
         : cnt <= 1 || lastFollowUp
         ? " Speak, unless they have clearly ended the conversation or asked for time" +
-          (spentNote.includes("set speak to false") ? ", or there is nothing left to say on what they raised." : ".")
+          (mayRunDry ? ", or there is nothing left to say on what they raised." : ".")
         : " If nothing you could honestly say does this job, hold (set speak to false): silence is better than filler.");
     // If the team left a one-time HOUSE INSTRUCTION for this patron, a proactive
     // beat is a natural moment to honour it (you have no tools here, so weave it
@@ -8466,18 +8470,20 @@ async function handleChatPost(req: Request): Promise<Response> {
               const beatFacts = [editionCtx, bookingCtx, houseNotesJ, recentTurnsForJudge(validated.messages)]
                 .filter((s) => s && String(s).trim()).join("\n\n").slice(0, 3000);
               const jvotes = judgeVoteCount(jconf);
-              const judged = async (l: string): Promise<{ veto: boolean; reason: string; floored?: string }> => {
+              // the line comes back too: a repeat at its end is cut, not rewritten
+              const judged = async (l: string): Promise<{ veto: boolean; reason: string; floored?: string; line: string }> => {
                 const repeat = (point: string) =>
-                  ({ veto: true, reason: `${REPEAT_VETO} ("${point}"); say something your lines above leave out, or hold` });
+                  ({ line: l, veto: true, reason: `${REPEAT_VETO} ("${point}"); say something your lines above leave out, or hold` });
                 if (repeatsWhatWasSaid(l, alreadyTold)) return repeat("the same words");
                 const usage = { sessionKey: validated.sessionKey };
-                const [v, told] = await Promise.all([
+                const [v, kept] = await Promise.all([
                   judgeBeatLine(apiKey, l, jk, rules, recentU, beatFacts, floor, jvotes, usage),
-                  mustBeNews ? pointAlreadyTold(apiKey, l, alreadyTold, usage) : null,
+                  mustBeNews ? withoutRepeats(apiKey, l, alreadyTold, usage) : { line: l, point: null },
                 ]);
-                return told && !v.veto ? repeat(told) : v;
+                return kept.point && !v.veto ? repeat(kept.point) : { ...v, line: kept.line };
               };
               const v = await judged(text);
+              if (!v.veto) text = v.line;
               if (v.floored && beatAudit) {
                 // the judge WOULD have blocked this, but the merchant's floor
                 // let the family through — record it so the tab shows what the
@@ -8499,7 +8505,7 @@ async function handleChatPost(req: Request): Promise<Response> {
                 redrafted = true;
                 if (second.speak && second.text) {
                   const v2 = await judged(second.text);
-                  text = second.text;
+                  text = v2.veto ? second.text : v2.line;
                   if (v2.floored && beatAudit) { beatAudit.floored = v2.floored; beatAudit.flooredReason = v2.reason; }
                   if (v2.veto) vetoReason = v2.reason || "vetoed again after redraft";
                 } else {

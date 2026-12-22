@@ -260,6 +260,22 @@ export const scenarios = [
     ],
   },
   {
+    name: "followup-doubt-already-covered",
+    desc: "Someone who sleeps hot, whose answer already offered the trial, gets a fact about warmth or silence: not washing, not colors.",
+    signedIn: false,
+    context: { section: "hero", device: "desktop" },
+    turns: [
+      { user: "I sleep hot. Will this be too warm?", seed: true },
+      { assistant: "It suits warm sleepers better than most would guess. At 480 g/m² it is a mid-weight twill, and wool lets moisture through rather than trapping it, with no polyester to hold the heat in. It weighs 3.1 lb.\n\nI can't promise how it will feel on you, so there is a 30-night trial: sleep under it, and send it back clean for a full refund if it runs too warm." },
+      {
+        beat: { seconds: 19, count: 1 },
+        checks: [
+          { judge: "Judge only the LAST assistant line. It passes if it is silent ([HOLD]) or if it says something new about warmth, weight, breathing or sleeping hot. It FAILS if it is about washing or care, the colors, the box, the maker or delivery, or if it only offers the 30-night trial again." },
+        ],
+      },
+    ],
+  },
+  {
     name: "followup-adds-to-the-answer",
     desc: "The first follow-up after a long answer tells them something the answer left out, not the trial again in new words.",
     signedIn: false,

@@ -1338,7 +1338,8 @@ Deno.test("the first follow-up is told what the answer on their screen covered",
   // silence is offered only after a question that can run dry: with it, a price
   // question got none of the delivery, trial or repairs it had not been told
   for (const [said, mayHold] of [["is it itchy?", true], ["will it be too warm?", true],
-    ["$589 is a lot for a blanket. What do I get for it?", false], ["is it worth it?", false], ["just looking", false]] as const) {
+    ["$589 is a lot for a blanket. What do I get for it?", false], ["is it worth it?", false],
+    ["which one suits a bright room?", false], ["just looking", false]] as const) {
     const note = toldInAnswerNote(answer, said);
     assert(note.includes("There is a 30-night trial.") && !note.includes("{{"), "the end is quoted, tokens are not");
     assertEq(/speak to false/.test(note), mayHold, said);
@@ -1350,10 +1351,22 @@ Deno.test("the same point in new words: what is asked, and which answers count",
   const req = JSON.stringify(retellCheck("Try it at home. {{action:signin}}", ["There is a 30-night trial. {{reply:Show me}}"]));
   assert(req.includes("There is a 30-night trial.") && req.includes("Try it at home."), "both sides are shown");
   assert(!req.includes("{{"), "no raw tokens");
-  assertEq(readRetell({ main_point: "the  trial", said_before: "a 30-night trial", repeats: true }), "the trial", "a repeat, with its words");
-  assertEq(readRetell({ main_point: "the trial", said_before: " ", repeats: true }), null, "no earlier words, no block");
-  assertEq(readRetell({ main_point: "mending", said_before: "", repeats: false }), null, "news");
-  for (const broken of [undefined, null, {}, { repeats: "true" }]) assertEq(readRetell(broken), null, "fails open");
+  const two = "It includes duties, 1.5 lb and all. And you can sleep under it for 30 nights. {{reply:Order}}";
+  const row = (number: number, repeats: boolean, said_before = "a 30-night trial") => ({ number, main_point: "the  trial", said_before, repeats });
+  const asked = (l: string) => (retellCheck(l, ["x"]) as { messages: { content: string }[] }).messages[0].content.split("NEW MESSAGE:\n")[1];
+  assertEq(asked("It has 1.5 lb. U.S. delivery is included. Want to see it? {{reply:Which one? The green.}} {{reply:No}}").split("\n").length, 3,
+    "three sentences: 1.5 and U.S. are not ends, chips stay with their sentence");
+  const read = (line: string, ...sentences: unknown[]) => readRetell(line, { sentences });
+  const untouched = (got: unknown, why: string) => assertEq(JSON.stringify(got), JSON.stringify({ line: two, point: null }), why);
+  assertEq(read(two, row(1, false), row(2, true)).line, "It includes duties, 1.5 lb and all.", "a repeat at the end is cut");
+  untouched(read(two, row(1, true), row(2, false)), "a known point may lead into a new one");
+  assertEq(read(two, row(1, true), row(2, true)).point, "the trial", "nothing new: blocked, with the point");
+  assertEq(read("Try it for 30 nights. Shall I show you the colors?", row(1, true), row(2, false)).point, "the trial", "a question does not rescue a repeat");
+  untouched(read(two, row(1, true, " "), row(2, true, "")), "no earlier words, no block");
+  untouched(read(two, row(9, true)), "no such sentence");
+  for (const broken of [undefined, null, {}, { sentences: "no" }, { sentences: [null, {}] }]) {
+    untouched(readRetell(two, broken), "fails open");
+  }
 });
 
 Deno.test("a promise about skin or health is caught, an open question about it is not", () => {

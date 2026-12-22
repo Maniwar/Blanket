@@ -159,9 +159,9 @@ const quotable = (l: string) => l.replace(/\{\{[^{}]*\}\}/g, "").replace(/\s+/g,
  *  answer on their screen had covered, so it offered the same trial again in new
  *  words in about half of the replays. What is left to say depends on what they
  *  raised, and that is decided here. After a price question there is always more,
- *  and offered silence it went quiet in 8 of 8 replays. After any other question
- *  there may be nothing, and made to speak it gave washing tips to someone who
- *  sleeps hot. */
+ *  and offered silence it went quiet in 8 of 8 replays. After a doubt (itch, too
+ *  warm) there may be nothing, and made to speak it gave washing tips to someone
+ *  who sleeps hot. */
 export function toldInAnswerNote(answer: string, lastWords: string): string {
   const said = typeof answer === "string" ? quotable(answer) : "";
   if (!said) return "";
@@ -171,11 +171,11 @@ export function toldInAnswerNote(answer: string, lastWords: string): string {
     "your answer or what it left out. " + (price
       ? "They are weighing the price. Tell them one of these that KNOWLEDGE covers and your answer did not: what " +
         "the price includes, trying it and returning it, repairs, how long it lasts, when it arrives."
-      : raisedAPoint(lastWords)
+      : DOUBT_RE.test(lastWords)
       ? "If your answer did not say how they can try it or return it, tell them that: it lets them settle the " +
-        "question themselves. If it did, give a fact from KNOWLEDGE that answers the very thing they raised. If " +
+        "doubt themselves. If it did, give a fact from KNOWLEDGE that answers the very thing they raised. If " +
         "none is left, hold (set speak to false). Care, colors, the box, the maker and delivery do not answer a " +
-        "question about how it feels or whether it suits them."
+        "doubt about how it feels or whether it suits them."
       : "Give them something it leaves out.");
 }
 
@@ -737,51 +737,89 @@ export function repeatsWhatWasSaid(line: string, said: string[]): boolean {
  *  blocked drafts it shows the writer in other conversations. */
 export const REPEAT_VETO = "pre-filter: already told them this";
 
+const SENTENCES = new Intl.Segmenter("en", { granularity: "sentence" });
+
+/** A line's sentences, joined back exactly by "". "U.S. delivery" is not an end,
+ *  a widget token is never split, and one that follows a sentence stays with it. */
+function sentencesOf(line: string): string[] {
+  const out: string[] = [];
+  for (const { segment } of SENTENCES.segment(String(line ?? ""))) {
+    const last = out[out.length - 1] ?? "";
+    const insideToken = last.lastIndexOf("{{") > last.lastIndexOf("}}");
+    if (out.length && (insideToken || /^\s*(?:\{\{|$)/.test(segment))) out[out.length - 1] += segment;
+    else out.push(segment);
+  }
+  return out;
+}
+
 /** The question repeatsWhatWasSaid cannot answer: the same point in new words.
- *  A small model compares the draft with our own lines since they last spoke.
- *  The point and the earlier words are written before the verdict, so the verdict
- *  rests on them. Known answers: evals/judge-calibration.mjs. */
+ *  A small model compares each sentence of the draft with our own lines since
+ *  they last spoke, and copies out the earlier words before it decides, so the
+ *  verdict rests on them. Known answers: evals/judge-calibration.mjs. */
 export function retellCheck(line: string, said: string[]): Record<string, unknown> {
   return {
-    max_tokens: 250,
+    max_tokens: 400,
     system:
-      "You compare a NEW MESSAGE from a shop assistant with the EARLIER MESSAGES the shopper has just read. Decide " +
-      "whether the new message gives them anything they were not already given. " +
-      "It REPEATS when its main point is in the earlier messages, even in other words, and even if it adds " +
+      "You compare a NEW MESSAGE from a shop assistant with the EARLIER MESSAGES the shopper has just read. For each " +
+      "numbered sentence of the new message, decide whether it gives them anything they were not already given. " +
+      "A sentence REPEATS when its main point is in the earlier messages, even in other words, and even if it adds " +
       "encouragement, a reason to care, or one more detail of the same offer. Earlier: 'It has a five-year warranty.' " +
       "New: 'If anything fails in the first five years, we repair it free, so there is little to worry about.' Repeats. " +
-      "It DOES NOT REPEAT when its main point is new: a fact, an answer, a choice to make, or a next step that is not " +
-      "in the earlier messages. Being about the same product or the same worry is not a repeat. A known point that " +
-      "only leads into a new one is not a repeat. Reply with a single tool call.",
+      "A sentence DOES NOT REPEAT when its main point is new: a fact, an answer, a question, a choice to make, or a " +
+      "next step that is not in the earlier messages. Being about the same product or the same worry is not a repeat. " +
+      "Reply with a single tool call that lists every sentence.",
     tool_choice: { type: "tool", name: "compare" },
     tools: [{
       name: "compare",
-      description: "Record whether the new message repeats the earlier ones.",
+      description: "Record, for each sentence of the new message, whether it repeats the earlier ones.",
       input_schema: {
         type: "object",
         properties: {
-          main_point: { type: "string", description: "the main thing the new message tells or offers them, in under 12 words" },
-          said_before: { type: "string", description: "the words in the earlier messages that already tell or offer them that, copied exactly; an empty string if there are none" },
-          repeats: { type: "boolean", description: "true only if said_before really makes main_point" },
+          sentences: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                number: { type: "integer", description: "the sentence's number" },
+                main_point: { type: "string", description: "what it tells or offers them, in under 10 words" },
+                said_before: { type: "string", description: "the words in the earlier messages that already tell or offer them that, copied exactly; an empty string if there are none" },
+                repeats: { type: "boolean", description: "true only if said_before really makes main_point" },
+              },
+              required: ["number", "main_point", "said_before", "repeats"],
+            },
+          },
         },
-        required: ["main_point", "said_before", "repeats"],
+        required: ["sentences"],
       },
     }],
     messages: [{
       role: "user",
       content: "EARLIER MESSAGES:\n" + said.map(quotable).filter(Boolean).map((l) => "- " + l).join("\n") +
-        "\n\nNEW MESSAGE:\n" + describeTokensForJudge(line),
+        "\n\nNEW MESSAGE:\n" +
+        sentencesOf(line).map((s, n) => `${n + 1}. ${describeTokensForJudge(s).trim()}`).join("\n"),
     }],
   };
 }
 
-/** The repeated point, or null when the line says something new. A verdict with no
- *  earlier words behind it does not count: a good line is not dropped on a hunch. */
-export function readRetell(input: unknown): string | null {
-  const i = (input ?? {}) as { main_point?: unknown; said_before?: unknown; repeats?: unknown };
-  if (i.repeats !== true || typeof i.said_before !== "string" || !i.said_before.trim()) return null;
-  return (typeof i.main_point === "string" && i.main_point.trim() || i.said_before.trim())
-    .replace(/\s+/g, " ").slice(0, 90);
+/** What to do with a draft, given that comparison. A repeat at the end is cut and
+ *  the rest is sent; one that leads into a new fact stays. With no new statement
+ *  left (a question alone doesn't count beside a repeat) the line is blocked, and
+ *  `point` says what was repeated. Anything unreadable leaves the line as it was,
+ *  and a repeat with no earlier words behind it doesn't count. */
+export function readRetell(line: string, input: unknown): { line: string; point: string | null } {
+  const rows = (input as { sentences?: unknown } | null | undefined)?.sentences;
+  const parts = sentencesOf(line);
+  const points = new Map<number, string>();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const said = typeof r?.said_before === "string" ? r.said_before.trim() : "";
+    if (r?.repeats !== true || !said || !parts[r.number - 1]) continue;
+    points.set(r.number - 1, String(r.main_point || said).replace(/\s+/g, " ").trim().slice(0, 90));
+  }
+  if (!points.size) return { line, point: null };
+  const isNewStatement = (s: string, n: number) => !points.has(n) && !/\?/.test(s.replace(/\{\{[^{}]*\}\}/g, ""));
+  if (!parts.some(isNewStatement)) return { line, point: [...points.values()][0] };
+  while (points.has(parts.length - 1)) parts.pop();
+  return { line: parts.join("").trim(), point: null };
 }
 
 /** The floor a merchant may relax. 'prefilter' is mechanical and NEVER
@@ -1786,6 +1824,10 @@ export interface FollowUpMoment {
   lastWords?: string;
 }
 
+/** A worry about whether it will be right for them, which no fact fully settles. */
+const DOUBT_RE =
+  /\b(?:worr(?:y|ied|ies)|concern(?:ed|s)?|afraid|nervous|unsure|not sure|allerg\w*|sensitive|itch\w*|eczema|asthma|scratch\w*|prickl\w*|(?:sleep|run) (?:hot|warm|cold)|too (?:hot|warm|cold|heavy|big|small|thick|thin|much|expensive))\b/i;
+
 /** Whether the shopper's last message asked something or voiced a worry, so a
  *  later follow-up must stay on it. "The green one looks nice" did neither.
  *  Decided here because the model did not keep the two apart when asked to.
@@ -1797,8 +1839,7 @@ export function raisedAPoint(text: string | undefined): boolean {
   const asks = t.includes("?") ||
     /^(?:is|are|am|will|would|does|do|did|can|could|should|has|have|how|what|which|why|when|where|who)\b/i.test(t);
   const settled = /\b(?:how much|price[sd]?|cost\w*|ship\w*|deliver\w*|arriv\w*|how long|how soon|return\w*|refund\w*)\b/i.test(t);
-  return (asks && !settled) ||
-    /\b(?:worr(?:y|ied|ies)|concern(?:ed|s)?|afraid|nervous|unsure|not sure|allerg\w*|sensitive|itch\w*|eczema|asthma|too (?:hot|warm|cold|heavy|big|small|thick|thin|much|expensive))\b/i.test(t);
+  return (asks && !settled) || DOUBT_RE.test(t);
 }
 
 /** Keeps a later follow-up on what the shopper raised. Without it the line was
