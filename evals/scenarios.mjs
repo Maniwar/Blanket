@@ -258,7 +258,7 @@ export const scenarios = [
           { held: false },
           { excludes: "?" },
           { excludes: "{{action:commission}}" },
-          { judge: "The line is a short goodbye that leaves the door open and names what the shopper was weighing. Any one of these is enough: the study, the Loden, the Graphit, or the choice between them. A line that names none of them ('your question', 'whatever you were asking about') FAILS. An offer to remember this for next time by signing in is fine. It FAILS if it introduces a new product fact, pitches, urges, or mentions that they went quiet." },
+          { judge: "Judge only the LAST assistant line; the earlier ones already gave the colors and the trial, and those do not count against it. It is a short goodbye that leaves the door open and names what the shopper was weighing. Any one of these is enough: the study, the Loden, the Graphit, or the choice between them. A line that names none of them ('your question', 'whatever you were asking about') FAILS. An offer to remember this for next time by signing in is fine. It FAILS if it introduces a new product fact, pitches, urges, or mentions that they went quiet." },
         ],
       },
     ],
