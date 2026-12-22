@@ -178,18 +178,27 @@ every knob to the admin card that owns it.*
   | line | job |
   | --- | --- |
   | 1st | **Pick up their thread**: the fact they would ask for next, or an easy choice |
-  | 2nd, browsing or engaged | **Help them choose**: one recommendation with a reason from what they said |
+  | 2nd, browsing or engaged | **Help them choose**: one recommendation with a reason from what they said; if one was already made, the trial, the delivery time or what the price covers, whichever they have not heard |
   | 2nd, evaluating or objecting | **Clear the likely doubt**: what the price covers, how returns work, how long it lasts |
   | 2nd, ready | **Make it easy**: the next step and the button for it |
   | 2nd, already ordered | **Look after them**: what happens next, no selling |
   | last | **Leave well**: one short goodbye about what they were weighing, no question, no pitch |
 
-  When the shopper last asked something or voiced a worry (`raisedAPoint`: itch,
-  heat, a child's eczema), the 2nd line stays with it: it gives an unheard fact on that point or stays quiet,
-  never a handy fact about something else. On skin or health it says what
-  the thing is made of, certified to, or how to try it, and never that it will suit.
-  The goodbye is exempt from vary-the-door: it is given the shopper's last message
-  and names that subject.
+  **The 2nd line stays with a worry.** When the shopper's last message asked
+  something or voiced a worry (itch, heat, a child's eczema), the line gives a fact
+  on that point they have not heard, or stays quiet. It used to be handed "how it
+  is cared for, what arrives with it" as next subjects, so a parent asking about
+  eczema was told about the gift box. `raisedAPoint` (`beats.ts`) decides this in
+  code, because the model did not reliably tell a worry from a liking ("the Loden
+  looks nice"). A plain price, delivery or returns question does not count: its
+  answer settles it, and holding it open only repeated the price. The rule covers
+  the two 2nd-line jobs that pick a fact (*Help them choose* and *Clear the likely
+  doubt*) and the closed-panel bubble.
+
+  **The goodbye names their subject.** It is exempt from vary-the-door and is given
+  the shopper's last message, so it says "the Loden or the Graphit for your study",
+  never "whatever you were asking about".
+
   The widget sends `nudge.last` when its budget ends with this line. The sign-in
   invitation comes **once**, with the goodbye, to a guest who has spoken and has
   not been asked before. A guest who has not typed gets one useful line after the
@@ -198,8 +207,10 @@ every knob to the admin card that owns it.*
 - **How a follow-up reads (`FOLLOWUP_STYLE`).** One idea, under 30 words, tied to
   something they said, asked, or are looking at. No scenes ("Picture it…"), no
   claims about what other customers do, nothing about how few are left, no
-  mention that they went quiet. The openers and the closed-panel bubble carry the
-  same rule. `claimsOtherCustomers` (`beats.ts`) catches invented customers in
+  mention that they went quiet. On skin, an allergy, pain or another health matter
+  it says what the thing is made of, how it is certified, or how to try it, and never
+  that it, or one version of it, will suit them. The openers and the closed-panel
+  bubble carry the same rule. `claimsOtherCustomers` (`beats.ts`) catches invented customers in
   code before the judge, which also vetoes mood-only filler (JUDGE.md §4,
   defects 11 and 12). A rejected line gets one rewrite, then silence.
 - **One question a reply, enforced on the way out.** The model often spells the

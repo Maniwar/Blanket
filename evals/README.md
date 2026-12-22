@@ -132,9 +132,9 @@ turns }`; each turn has a `user` line and optional `checks`. Check kinds:
 Keep judge criteria **concrete and binary**. Prefer a deterministic check whenever
 the behavior is mechanically observable — reserve the judge for genuine judgment.
 
-Proactive-beat turns: `{ beat: { seconds, count }, checks }` POSTs the
+Proactive-beat turns: `{ beat: { seconds, count, last }, checks }` POSTs the
 conversation with `context.nudge` — exactly what the widget sends when a
-follow-up fires — and `{ held: true|false }` asserts the beat stayed silent /
+follow-up fires (`last: true` marks the goodbye) — and `{ held: true|false }` asserts the beat stayed silent /
 spoke. Seed the conversation first with `{ user: "...", seed: true }` and
 `{ assistant: "..." }` turns (added to the transcript, not sent).
 

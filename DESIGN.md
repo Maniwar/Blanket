@@ -1896,7 +1896,8 @@ A luxury associate lingers nearby without hovering. Encoding that:
   from what they're browsing.
 - **Nudges** — if they fall quiet, it follows up at most three times with growing
   gaps, and each line has one job: pick up their thread, help with the next
-  decision, then a short goodbye. After that it stays quiet until they write.
+  decision, then a short goodbye. If they raised a worry, the second line stays with
+  it instead of changing the subject. After that it stays quiet until they write.
 - **Presence as a read-receipt proxy** — there's no true per-message read receipt
   in a browser, and tab-visibility is a poor proxy (a minimized panel still shows
   bubbles). Instead, each proactive line is "unacknowledged" until the visitor

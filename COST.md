@@ -290,6 +290,29 @@ prompts did not; the dollar figure is what to compare across the switch.
 - A `beat` row is written even when the beat later holds or is vetoed — the
   drafting call was made and paid for either way.
 
+## When the Anthropic credit runs out
+
+It happened on 2026-12-22 for about 12 minutes, after a day of heavy eval runs.
+Nothing alerts anyone, so know the signs:
+
+- **Typed questions fail.** The function returns `502`, and the body carries
+  Anthropic's own message ("Your credit balance is too low…"). The widget shows
+  the visitor its ordinary "try again" line, not that text.
+- **Starter questions still answer** while their saved copy is there, so a quick
+  tap on a starter does not prove the chat is up. Type something.
+- **Follow-ups go quiet without an error.** Each one is logged as a `beat_hold`
+  ("nothing new to say") whose `payload.draft` is `{"ok": false, "status": 400}`.
+  A real hold has no failed status there.
+- **Deploy Concierge fails at "Live smoke"** with chat returning 502, although the
+  function itself did deploy.
+
+The fix is credit, or auto-reload, under Plans & Billing in the Anthropic Console.
+It can take a few minutes to register. Then run **Starter probe** until no answer is
+stale (8 are refreshed per run).
+
+Eval runs spend from the same account as visitors. A full deck at several reps is
+the largest single use, so prefer `filter` for a targeted rerun.
+
 ## Backlog (deliberately deferred)
 
 These are held back on purpose: each trades some **quality** for cost, and with

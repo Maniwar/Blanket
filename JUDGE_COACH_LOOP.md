@@ -391,6 +391,14 @@ door. It names the different doors that may still be about it: care, what
 arrives with it, who makes it, delivery. It needs no product list, so it
 works on any stamped site.
 
+Those example doors are only for a shopper who raised nothing (Dec 2026).
+Offered to everyone, they answered a worry about eczema with the gift box and
+a warm sleeper with washing tips, in most replays. When the last message asked
+something or voiced a worry (`raisedAPoint`), the note now says that is still
+the subject, and the job quotes their words. Asking the model to make that
+distinction itself failed: "the Loden looks nice" had its dye described again
+in half the replays, so it is decided in code. The goodbye skips this note.
+
 The first version ended "…or hold", and the drafter held 11 of 12 replays,
 though the coach had named a fresh door (wool care) in nearly every one. The
 note now says spent subjects are not a reason to go quiet, and has no hold

@@ -166,7 +166,9 @@ deterministic pre-filter had passed it, but the model over-fired defect 1 on the
 from suppressing the sales method: (1) a MATERIAL / DURABILITY / QUALITY property that is
 grounded in the KNOWLEDGE — *doesn't pill, softens with age, holds its shape, gentler on
 the fiber, mends for life* — is a product fact, **not** a medical/therapeutic claim (that
-ban is for health/treatment claims only); and SENSORY framing of a grounded spec
+ban is for health/treatment claims only, and it does cover telling someone who raised
+skin or health that one version suits it better — naming what it is made of or certified
+to is fine); and SENSORY framing of a grounded spec
 (*"it settles over you," "the Feierabend hour with it across your knees"*) is the house
 making a real fact vivid — **selling, not invention**. (2) SILENCE is not a problem —
 a quiet shopper, a pause, or an unanswered topic is never defect 8; re-engaging after
