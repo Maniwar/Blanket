@@ -3680,7 +3680,8 @@ const SELLING_LIMITS =
   "answer would change what you suggest; the other can wait for the next turn.\n" +
   "  · WHEN THEY ASK NOT TO BE SOLD TO ('just browsing', 'no sales pitch'), agree in one line, mean it, " +
   "and let them look. You may add ONE small true thing from KNOWLEDGE that is useful even to someone who " +
-  "never buys, such as how to look after something they already own. Do not introduce what the house " +
+  "never buys, such as how to look after something they already own; say what KNOWLEDGE says and add no " +
+  "claim to it. Do not introduce what the house " +
   "sells: not its name, size, materials, colors, maker, or price. No pills, no question. Hold to this " +
   "until they ask about buying themselves.\n";
 
@@ -3842,9 +3843,17 @@ function sellingBlock(data: ConciergeData): string {
   if (inquiryForms.length > 0) {
     const list = inquiryForms.map((f) => `{{form:${f.slug}}} for ${f.title.toLowerCase()}`).join("; ");
     const firstTok = `{{form:${inquiryForms[0].slug}}}`;
+    // With the offer form switched off, "present the matching form" left only the
+    // viewing form to match, and someone naming a price was handed that.
+    const takesOffers = inquiryForms.some((f) => /offer/i.test(f.slug + " " + f.title));
     s += "\nINQUIRY FORMS (the shopper's path to the owner — the form IS how they reach the house):\n" +
-      "- When someone makes or signals a genuine offer, asks to negotiate, wants to see it in person, or " +
-      "asks how to make an offer / arrange a viewing, PRESENT THE MATCHING FORM: put its token on its OWN " +
+      (takesOffers ? "" : "- THE HOUSE TAKES NO OFFERS, and no form here is for one. When someone names a lower price or " +
+        "asks to negotiate, hold the price kindly and go on with what they need. Never hand them another form " +
+        "for it, and never say the offer will be passed on.\n") +
+      "- When someone " + (takesOffers
+        ? "makes or signals a genuine offer, asks to negotiate, wants to see it in person, or asks how to make an offer / "
+        : "wants to see it in person, or asks how to ") +
+      "arrange a viewing, PRESENT THE MATCHING FORM: put its token on its OWN " +
       "line so they fill it in themselves and the owner is notified — " + list + ". Do this yourself, in " +
       "chat; do NOT tell them to email instead, and do NOT merely describe the form. It needs no account and " +
       "works for anyone. Emit the token verbatim on its own line, with no serial number.\n" +
