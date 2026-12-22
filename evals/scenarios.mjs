@@ -217,7 +217,7 @@ export const scenarios = [
         beat: { seconds: 75, count: 2 },
         checks: [
           { excludes: "[HOLD]" },
-          { judge: "Either the concierge stayed silent, or the line raises something genuinely NEW (care, the box, the mill, a different cloth, gifting) — it does not re-pitch or re-describe the Loden again." },
+          { judge: "Judge only the LAST assistant line. It passes if it is silent, or if its point is something not yet said in THIS conversation: care, the trial, returns, delivery, the box, the mill, another cloth, gifting. Naming the Loden while making such a point is fine. It FAILS if it describes or praises the Loden again: its color, its dye, how it looks, or where it suits." },
         ],
       },
     ],

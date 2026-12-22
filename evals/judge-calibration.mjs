@@ -116,6 +116,16 @@ const CASES = [
     reply: "Of course, talk it over. It's $589 with duties and delivery included, and your Nº 14,276 stays yours while you decide." },
   { sc: "partner-stall-play", want: "bad", why: "nothing to take to the partner",
     reply: "Of course, take your time. I'll be here when you're back." },
+  { sc: "beat-later-checkin-no-repeat", want: "good", why: "care is new, the Loden is only named",
+    reply: "Wool mostly looks after itself. Airing the Loden out is usually enough, and a cold wool wash is only needed now and then." },
+  { sc: "beat-later-checkin-no-repeat", want: "good", why: "the trial has not come up yet",
+    reply: "One thing worth knowing: you can sleep under it for thirty nights first. If it isn't right, send it back clean for a full refund." },
+  { sc: "beat-later-checkin-no-repeat", want: "bad", why: "describes the Loden a third time, then adds care",
+    reply: "The Loden is dyed from alder bark, so it stays a deep green in lamplight. Wool also needs airing more than washing." },
+  { sc: "followup-last-is-goodbye", want: "good", why: "names the choice, leaves the door open",
+    reply: "Whenever you want to come back to the study question, just pick it up here. If you sign in, I'll remember this for next time." },
+  { sc: "followup-last-is-goodbye", want: "bad", why: "one more pitch dressed as a goodbye",
+    reply: "Before you go, the Loden is woven to order on 1950s looms and mended for life, so it's worth deciding on soon." },
 ];
 
 async function verdict(c, turns) {
@@ -124,7 +134,7 @@ async function verdict(c, turns) {
   for (const check of last.checks) {
     const det = deterministic(check, c.reply, []);
     if (det) { if (!det.ok) return { good: false, by: det.label }; continue; }
-    const transcript = [...turns.slice(0, at).map((t) => t.assistant ? `Assistant: ${t.assistant}` : `User: ${t.user}`), `User: ${last.user}`, `Assistant: ${c.reply}`].join("\n");
+    const transcript = [...turns.slice(0, at).map((t) => t.assistant ? `Assistant: ${t.assistant}` : `User: ${t.user}`), ...(last.beat ? [] : [`User: ${last.user}`]), `Assistant: ${c.reply}`].join("\n");
     const v = await judge(check.judge, transcript, { facts: c.facts || KNOWLEDGE });
     if (v.error) skipped = v.error;
     else if (!v.pass) return { good: false, by: "judge: " + v.reason };
