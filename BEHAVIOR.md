@@ -193,8 +193,9 @@ every knob to the admin card that owns it.*
   something they said, asked, or are looking at. No scenes ("Picture it…"), no
   claims about what other customers do, nothing about how few are left, no
   mention that they went quiet. The openers and the closed-panel bubble carry the
-  same rule, and the judge vetoes invented customers and mood-only filler
-  (JUDGE.md §4, defects 11 and 12).
+  same rule. `claimsOtherCustomers` (`beats.ts`) catches invented customers in
+  code before the judge, which also vetoes mood-only filler (JUDGE.md §4,
+  defects 11 and 12). A rejected line gets one rewrite, then silence.
 - **One question a reply, enforced on the way out.** The model often spells the
   answer pills out as a second question ("Where does she sit? Her armchair, or
   the porch?"). `EchoFilter` (`beats.ts`) drops that repeat as the reply streams;

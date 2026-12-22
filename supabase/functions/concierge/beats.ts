@@ -622,6 +622,21 @@ export function claimsOutboundContact(line: string): boolean {
   return claims;
 }
 
+/** Does the line say what OTHER customers do ("most people keep theirs…", "some
+ * choose…")? Nobody handed the model that, so it is invented social proof, and
+ * the model judge still passed "the thing most people notice first". Returns the
+ * matched words, so the caller can allow them when the house's own facts say so. */
+export function claimsOtherCustomers(line: string): string | null {
+  const who = "(?:people|owners|customers|buyers|shoppers|patrons|visitors|folks|families|givers)";
+  const does = "(?:keep|buy|choose|pick|give|put|use|leave|love|notice|ask|find|end up|say|tell|want|start)";
+  const m = new RegExp(
+    `\\b(?:most|many|some|other|a lot of|lots of|plenty of)\\s+(?:of (?:our|the)\\s+)?${who}\\b` +
+      `|\\b(?:our\\s+)?${who}\\s+(?:often|usually|tend|always|generally|${does})\\b` +
+      `|\\b(?:most|many|some)\\s+${does}\\s+(?:it|theirs|them|one|this)\\b`, "i",
+  ).exec(String(line ?? ""));
+  return m ? m[0].toLowerCase().replace(/\s+/g, " ") : null;
+}
+
 /** The floor a merchant may relax. 'prefilter' is mechanical and NEVER
  * relaxable (a malformed token can't be "allowed"); broken output has no
  * family a merchant would loosen either. */
@@ -1627,11 +1642,12 @@ export function followUpJob(m: FollowUpMoment): string {
       "answer with a tap." + noInvite;
   }
   if (m.last) {
-    return "JOB: LEAVE WELL. This is your last line before you go quiet. One short sentence that names what they " +
-      "were considering and says you are here when they want it. No question mark, no new fact, no pitch." +
+    return "JOB: LEAVE WELL. This is your last line before you go quiet. One short sentence that names what THEY " +
+      "asked about or were weighing and says you are here when they want it. No question mark, no new fact, no pitch." +
       (m.signedIn || m.invitedBefore ? noInvite
-        : " They are not signed in: you may add one short sentence offering to remember this for next time, with " +
-          "{{action:signin}} on its own line.");
+        : " They are not signed in. If they told you something worth picking up again, add a second short sentence " +
+          "offering to remember it for next time, then {{action:signin}} on its own line. Never send that button " +
+          "without the sentence that explains it.");
   }
   if (m.stage === "won") {
     return "JOB: LOOK AFTER THEM. They have already ordered. Tell them one useful thing about what happens next or " +
@@ -1639,7 +1655,10 @@ export function followUpJob(m: FollowUpMoment): string {
   }
   if (m.count <= 1) {
     return "JOB: PICK UP THEIR THREAD. Continue the last thing they said or asked and make their next decision " +
-      "easier: the one fact they would ask for next, or a choice they can answer with a tap." + noInvite;
+      "easier: the one fact they would ask for next, or a choice they can answer with a tap. If they said they want " +
+      "one, stop describing it: tell them what the next step asks of them, with the house's own button for it on " +
+      "its own line. If they are only looking or asked for time, ask for nothing: one useful fact about what is on " +
+      "their screen, or hold." + noInvite;
   }
   if (m.stage === "ready") {
     return "JOB: MAKE IT EASY. They are close to ordering. Say in one line what the next step is and what it asks " +

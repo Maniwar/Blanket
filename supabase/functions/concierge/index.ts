@@ -43,6 +43,7 @@ import {
   noteWritesPolicy,
   judgeFloorAllows,
   normalizeQuestionKey,
+  claimsOtherCustomers,
   claimsOutboundContact,
   extractSubjects,
   hasPendingAsk,
@@ -4780,6 +4781,12 @@ async function judgeBeatLine(
   if (claimsOutboundContact(line) && !/ALREADY MADE the requested call/i.test(factsOnFile)) {
     return { veto: true, reason: "pre-filter: invented outbound-contact claim — no completed call is on file" };
   }
+  // What other customers do is invented unless the house's facts, or the shopper,
+  // said it. Not checked against the transcript: our own earlier line is no source.
+  const others = claimsOtherCustomers(line);
+  if (others && !(houseRules + " " + recentUser).toLowerCase().includes(others)) {
+    return { veto: true, reason: `pre-filter: says what other customers do ("${others}"), which no house fact supports` };
+  }
   const userContent = "CRITERION:\n" + BEAT_JUDGE_CRITERION +
     (houseRules ? "\n\nHOUSE RULES (authoritative for this house):\n" + houseRules : "") +
     (factsOnFile
@@ -7711,7 +7718,7 @@ async function handleChatPost(req: Request): Promise<Response> {
       (!substanceGate
         ? " Speak on this beat; do not hold."
         : cnt <= 1 || lastFollowUp
-        ? " Speak, unless they have clearly ended the conversation themselves."
+        ? " Speak, unless they have clearly ended the conversation or asked for time."
         : " If nothing you could honestly say does this job, hold (set speak to false): silence is better than filler.");
     // If the team left a one-time HOUSE INSTRUCTION for this patron, a proactive
     // beat is a natural moment to honour it (you have no tools here, so weave it

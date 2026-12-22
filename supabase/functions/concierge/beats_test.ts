@@ -15,6 +15,7 @@ import {
   normalizeQuestionKey,
   starterFeedsGap,
   chooseBeatAction,
+  claimsOtherCustomers,
   dropEchoedChoices,
   EchoFilter,
   followUpJob,
@@ -1299,4 +1300,21 @@ Deno.test("the last follow-up to a known patron is a goodbye, not a proposal", (
   assertEq(
     chooseBeatAction(ledger({ ...open, spentActions: ["GRACEFUL_CLOSE"] }), undefined, { nowMs: NOW, lastFollowUp: true }).action,
     "HOLD", "one goodbye a day, then silence");
+});
+
+Deno.test("invented customers are caught; the shopper's own people are not", () => {
+  for (const s of [
+    "The weight is the thing most people notice first.",
+    "Some keep theirs folded over a bench by the front door.",
+    "Most people who take one home end up with it on a reading chair.",
+    "Our customers usually start with the Loden.",
+    "People often ask about washing.",
+  ]) assert(claimsOtherCustomers(s) !== null, "caught: " + s);
+  for (const s of [
+    "It covers two people on a sofa.",
+    "Does your family run warm or cold?",
+    "Wool asks less than you would think.",
+    "The trial lets her keep it for thirty nights.",
+    "Some of the undyed wool comes from the same flock.",
+  ]) assertEq(claimsOtherCustomers(s), null, "left alone: " + s);
 });
