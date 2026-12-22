@@ -19,6 +19,7 @@ import {
   dropEchoedChoices,
   EchoFilter,
   followUpJob,
+  raisedAPoint,
   decodeEntities,
   extractPageChunks,
   adaptRequestForModel,
@@ -1189,8 +1190,10 @@ Deno.test("spentDoorsNote quotes the unanswered lines and marks them spent", () 
   // drafter hold 11 of 12 live, coach notwithstanding)
   assert(!/\bhold\b|speak to false/i.test(note), "no hold exit");
   assert(note.includes("not a reason to go quiet"), "says spent is not silence");
-  // no ready-made subjects to grab: a worried parent was told about the box
-  assert(!/arrives with it|cared for/.test(note), "no example doors");
+  // someone with a question gets no ready-made subjects: a worried parent was told about the box
+  const raised = spentDoorsNote(["It is certified."], CLOTHS, true);
+  assert(note.includes("what arrives with it") && !raised.includes("what arrives with it"), "example doors");
+  assert(raised.includes("still the subject"), "stays on what they asked");
   assert(note.includes("Named in those lines: Loden."), "named subject listed once");
   // a description in new words is called out as the same door
   assert(/new adjective or a new setting/.test(note), "re-description named as a repeat");
@@ -1296,7 +1299,17 @@ Deno.test("a second follow-up stays with what they raised", () => {
   for (const m of [{ count: 2, stage: "ready" }, { count: 2, stage: "won" }, { count: 3, last: true }]) {
     assert(!followUpJob(moment({ ...m, lastWords })).includes("They last wrote"), JSON.stringify(m));
   }
-  assert(!followUpJob(moment({ count: 2, lastWords: "  " })).includes("They last wrote"), "nothing to quote");
+  for (const said of ["  ", "the green one looks nice"]) {
+    assert(!followUpJob(moment({ count: 2, lastWords: said })).includes("They last wrote"), "nothing raised: " + said);
+  }
+});
+
+Deno.test("raisedAPoint tells a question or worry from a remark", () => {
+  for (const t of ["is it itchy? my wife has sensitive skin", "will I be too hot", "I run hot and I'm worried about that",
+    "my son has eczema", "how long does it take", "not sure about the size"]) assert(raisedAPoint(t), "raised: " + t);
+  for (const t of ["", undefined, "the green one looks nice", "just looking", "thanks, it's for my study"]) {
+    assert(!raisedAPoint(t), "not raised: " + t);
+  }
 });
 
 Deno.test("the sign-in invitation comes once, only with the goodbye, only to a guest who spoke", () => {

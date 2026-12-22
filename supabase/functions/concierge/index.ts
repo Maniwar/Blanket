@@ -78,6 +78,7 @@ import {
   dropEchoedChoices,
   EchoFilter,
   FOLLOWUP_STYLE,
+  raisedAPoint,
   followUpJob,
 } from "./beats.ts";
 
@@ -7518,8 +7519,11 @@ async function handleChatPost(req: Request): Promise<Response> {
     // A later check-in marks what its own unanswered lines already covered
     // (spentDoorsNote, beats.ts). crossNote does this for a signed-in patron
     // from the server log; without it, the client transcript is the record.
+    const theirWords = [...validated.messages].reverse().find((m) => m.role === "user")?.content;
+    const lastWords = typeof theirWords === "string" ? maskContacts(theirWords.trim()).slice(0, 240) : "";
+    const raised = raisedAPoint(lastWords);
     const spentNote = !goodbye && !crossNote && cnt >= 2
-      ? spentDoorsNote(trailingRun.map((m) => typeof m.content === "string" ? m.content : ""), SUBJECT_NAMES)
+      ? spentDoorsNote(trailingRun.map((m) => typeof m.content === "string" ? m.content : ""), SUBJECT_NAMES, raised)
       : "";
     // The Sales Ledger decides this beat's action — numbers, not guessing.
     // Signed-out or any failure → null → the prompt's own judgment applies.
@@ -7696,7 +7700,9 @@ async function handleChatPost(req: Request): Promise<Response> {
     // Anti-orbit: successive follow-ups must move, not circle. The spent note
     // above quotes what was said; this only binds it.
     const doorNote = !goodbye && cnt >= 2
-      ? " You have already followed up since they last spoke. Do not repeat a point you made then."
+      ? " You have already followed up since they last spoke. " + (raised
+        ? "Do not repeat a point you made then."
+        : "Do not return to a subject you raised then.")
       : "";
     const groundNote = signedIn
       ? " They are a KNOWN patron — ground the line in their CUSTOMER block (first name, standing, " +
@@ -7715,8 +7721,6 @@ async function handleChatPost(req: Request): Promise<Response> {
     // The table held and this isn't the live-exchange beat: the hold stands alone,
     // with no job beside it inviting the model to speak.
     const tableHolds = beatDecision?.action === "HOLD" && !hotExchange;
-    const theirWords = [...validated.messages].reverse().find((m) => m.role === "user")?.content;
-    const lastWords = typeof theirWords === "string" ? maskContacts(theirWords.trim()).slice(0, 240) : "";
     const saidNote = goodbye && lastWords ? ` SUBJECT is what they last wrote about: "${lastWords}".` : "";
     const decision = tableHolds ? "" : (tableChose ? "" : followUpJob({
       count: cnt, last: lastFollowUp, spoke, stage, signedIn, lastWords,

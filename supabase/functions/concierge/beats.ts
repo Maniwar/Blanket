@@ -160,7 +160,11 @@ export function hasPendingAsk(trailingRunLines: string[]): boolean {
  *  adjective, the same door. Quoting the lines lets the model see the subject
  *  itself, on any site — no product list needed. Empty when there is nothing
  *  on their screen to protect. */
-export function spentDoorsNote(trailingRunLines: string[], names: Array<string | SubjectName> = []): string {
+export function spentDoorsNote(
+  trailingRunLines: string[],
+  names: Array<string | SubjectName> = [],
+  raised = false,
+): string {
   const lines = trailingRunLines
     .filter((l) => typeof l === "string" && l.trim())
     .slice(-4)
@@ -172,15 +176,17 @@ export function spentDoorsNote(trailingRunLines: string[], names: Array<string |
   // the drafter held 11 of 12 times while the coach had named a fresh door
   // (care) every time. Spent closes those doors; it is not a reason for
   // silence. The general hold rule (every door truly spent) still applies.
-  // It names no example doors either: it used to list care and "what arrives
-  // with it", and a parent asking about a child's eczema was told about the box.
+  // The example doors are only for someone who raised nothing: with them, a
+  // parent asking about a child's eczema was told about the box.
   return " ALREADY SAID SINCE THEY LAST SPOKE — your own lines, still unanswered on their screen " +
     "(oldest first): " + lines.map((l, i) => `[${i + 1}] "${l}"`).join(" ") + ". Those doors are " +
     "used: do not describe, praise or place the same thing again — a new adjective or a new setting " +
     "for it is the same door." + (named.length ? " (Named in those lines: " + named.join(", ") + ".)" : "") +
-    " This is not a reason to go quiet. This beat's job is a DIFFERENT point. If they asked a " +
-    "question or voiced a worry, THAT is still the subject: give a fact on it you have not given yet. " +
-    "Only when they did not, take another door, on the same thing or a different one. Speak that one new line.";
+    " This is not a reason to go quiet. " + (raised
+      ? "What they asked about is still the subject: give a fact on it you have not given yet. Speak that one new line."
+      : "This beat's job is a DIFFERENT door, and the same thing may " +
+        "be its subject: how it is cared for, what arrives with it, who makes it, how it reaches them — " +
+        "or a different thing altogether. Speak that one new line.");
 }
 
 /** Whether the visitor's last line is a WRAP-UP — either an explicit "I'm done"
@@ -1631,15 +1637,26 @@ export interface FollowUpMoment {
   lastWords?: string;
 }
 
+/** Whether the shopper's last message asked something or voiced a worry, so a
+ *  later follow-up must stay on it. "The green one looks nice" did neither.
+ *  Decided here because the model did not keep the two apart when asked to. */
+export function raisedAPoint(text: string | undefined): boolean {
+  const t = (text ?? "").trim();
+  if (!t) return false;
+  return t.includes("?") ||
+    /^(?:is|are|am|will|would|does|do|did|can|could|should|has|have|how|what|which|why|when|where|who)\b/i.test(t) ||
+    /\b(?:worr(?:y|ied|ies)|concern(?:ed|s)?|afraid|nervous|unsure|not sure|allerg\w*|sensitive|itch\w*|eczema|asthma|too (?:hot|warm|cold|heavy|big|small|thick|thin|much|expensive))\b/i.test(t);
+}
+
 /** Keeps a later follow-up on what the shopper raised. Without it the line was
  *  picked from a list of handy facts: washing tips for someone who runs hot. */
 function stayWithThem(lastWords?: string): string {
   const words = (lastWords ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
-  if (!words) return "";
-  return ` They last wrote: "${words}". If that was a worry or a question about one particular thing, it comes ` +
-    "before any list above: give one fact KNOWLEDGE states on that very point that they have not heard, and end " +
-    "there. Add no effect KNOWLEDGE does not state, and do not offer to explain something else. If it was " +
-    "anything else, such as saying they like one, the instructions above apply unchanged.";
+  if (!raisedAPoint(words)) return "";
+  return ` They last wrote: "${words}". That comes before any list above. Find the sentence in KNOWLEDGE that ` +
+    "answers it most directly and tell them that, if they have not heard it; otherwise another fact on that very " +
+    "point, or how they can find out for themselves. State it and end there: do not add what it leads to ('so it " +
+    "will...', 'which means...') unless KNOWLEDGE says so, and do not offer to explain something else.";
 }
 
 export const FOLLOWUP_STYLE =
