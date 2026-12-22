@@ -178,8 +178,8 @@ export function spentDoorsNote(trailingRunLines: string[], names: Array<string |
     "(oldest first): " + lines.map((l, i) => `[${i + 1}] "${l}"`).join(" ") + ". Those doors are " +
     "used: do not describe, praise or place the same thing again — a new adjective or a new setting " +
     "for it is the same door." + (named.length ? " (Named in those lines: " + named.join(", ") + ".)" : "") +
-    " This is not a reason to go quiet. This beat's job is a DIFFERENT point. If they asked about " +
-    "something or voiced a worry, THAT is still the subject: give a fact on it you have not given yet. " +
+    " This is not a reason to go quiet. This beat's job is a DIFFERENT point. If they asked a " +
+    "question or voiced a worry, THAT is still the subject: give a fact on it you have not given yet. " +
     "Only when they did not, take another door, on the same thing or a different one. Speak that one new line.";
 }
 
@@ -1636,10 +1636,10 @@ export interface FollowUpMoment {
 function stayWithThem(lastWords?: string): string {
   const words = (lastWords ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
   if (!words) return "";
-  return ` They last wrote: "${words}". Your line has to help with that. If it was a worry or a question about ` +
-    "one particular thing, that comes before any list above: give one fact from KNOWLEDGE on that very point " +
-    "that they have not heard, and end there. A fact about something else does not help them, and neither does " +
-    "offering to explain something else.";
+  return ` They last wrote: "${words}". If that was a worry or a question about one particular thing, it comes ` +
+    "before any list above: give one fact KNOWLEDGE states on that very point that they have not heard, and end " +
+    "there. Add no effect KNOWLEDGE does not state, and do not offer to explain something else. If it was " +
+    "anything else, such as saying they like one, the instructions above apply unchanged.";
 }
 
 export const FOLLOWUP_STYLE =
@@ -1648,9 +1648,9 @@ export const FOLLOWUP_STYLE =
   "or are looking at. Do not paint a scene ('Picture it...', 'Imagine...'), do not say what other customers do or " +
   "where they keep theirs, and do not claim a look, feel, or effect that KNOWLEDGE does not state. Never " +
   "mention that they went quiet, and do not bring up how few are left. If you already recommended one " +
-  "option, stay with it: a second, different recommendation undoes the first. When they raised skin, sleep, or " +
-  "anything about a body or health, say only what it is made of, how it is certified, or how they can try it. Never " +
-  "say or hint that it, or one version of it, will suit them, feel better to them, or not bother them.";
+  "option, stay with it: a second, different recommendation undoes the first. When they raised skin, an " +
+  "allergy, pain or another health matter, say only what it is made of, how it is certified, or how they can try " +
+  "it. Never say or hint that it, or one version of it, will suit them or not bother them.";
 
 export function followUpJob(m: FollowUpMoment): string {
   const noInvite = " Do not invite them to sign in.";

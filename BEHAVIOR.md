@@ -186,7 +186,7 @@ every knob to the admin card that owns it.*
 
   The 2nd line stays with what the shopper last wrote: if that was a worry (itch,
   heat, a child's eczema), it gives an unheard fact on that point or stays quiet,
-  never a handy fact about something else. On skin, sleep or health it says what
+  never a handy fact about something else. On skin or health it says what
   the thing is made of, certified to, or how to try it, and never that it will suit.
   The goodbye is exempt from vary-the-door: it is given the shopper's last message
   and names that subject.
