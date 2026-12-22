@@ -172,13 +172,15 @@ export function spentDoorsNote(trailingRunLines: string[], names: Array<string |
   // the drafter held 11 of 12 times while the coach had named a fresh door
   // (care) every time. Spent closes those doors; it is not a reason for
   // silence. The general hold rule (every door truly spent) still applies.
+  // It names no example doors either: it used to list care and "what arrives
+  // with it", and a parent asking about a child's eczema was told about the box.
   return " ALREADY SAID SINCE THEY LAST SPOKE — your own lines, still unanswered on their screen " +
     "(oldest first): " + lines.map((l, i) => `[${i + 1}] "${l}"`).join(" ") + ". Those doors are " +
     "used: do not describe, praise or place the same thing again — a new adjective or a new setting " +
     "for it is the same door." + (named.length ? " (Named in those lines: " + named.join(", ") + ".)" : "") +
-    " This is not a reason to go quiet. This beat's job is a DIFFERENT door, and the same thing may " +
-    "be its subject: how it is cared for, what arrives with it, who makes it, how it reaches them — " +
-    "or a different thing altogether. Speak that one new line.";
+    " This is not a reason to go quiet. This beat's job is a DIFFERENT point. If they asked about " +
+    "something or voiced a worry, THAT is still the subject: give a fact on it you have not given yet. " +
+    "Only when they did not, take another door, on the same thing or a different one. Speak that one new line.";
 }
 
 /** Whether the visitor's last line is a WRAP-UP — either an explicit "I'm done"
@@ -1625,6 +1627,19 @@ export interface FollowUpMoment {
   signedIn: boolean;
   /** a sign-in invitation is already in this conversation */
   invitedBefore: boolean;
+  /** what they last wrote, contact details masked */
+  lastWords?: string;
+}
+
+/** Keeps a later follow-up on what the shopper raised. Without it the line was
+ *  picked from a list of handy facts: washing tips for someone who runs hot. */
+function stayWithThem(lastWords?: string): string {
+  const words = (lastWords ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
+  if (!words) return "";
+  return ` They last wrote: "${words}". Your line has to help with that. If it was a worry or a question about ` +
+    "one particular thing, that comes before any list above: give one fact from KNOWLEDGE on that very point " +
+    "that they have not heard, and end there. A fact about something else does not help them, and neither does " +
+    "offering to explain something else.";
 }
 
 export const FOLLOWUP_STYLE =
@@ -1633,7 +1648,9 @@ export const FOLLOWUP_STYLE =
   "or are looking at. Do not paint a scene ('Picture it...', 'Imagine...'), do not say what other customers do or " +
   "where they keep theirs, and do not claim a look, feel, or effect that KNOWLEDGE does not state. Never " +
   "mention that they went quiet, and do not bring up how few are left. If you already recommended one " +
-  "option, stay with it: a second, different recommendation undoes the first.";
+  "option, stay with it: a second, different recommendation undoes the first. When they raised skin, sleep, or " +
+  "anything about a body or health, say only what it is made of, how it is certified, or how they can try it. Never " +
+  "say or hint that it, or one version of it, will suit them, feel better to them, or not bother them.";
 
 export function followUpJob(m: FollowUpMoment): string {
   const noInvite = " Do not invite them to sign in.";
@@ -1672,11 +1689,11 @@ export function followUpJob(m: FollowUpMoment): string {
   if (m.stage === "evaluating" || m.stage === "objection") {
     return "JOB: CLEAR THE LIKELY DOUBT. Give one fact from KNOWLEDGE that settles what someone weighs at this " +
       "point, such as what the price includes, how it can be returned, or how long it lasts. Choose one they " +
-      "have not been told yet." + noInvite;
+      "have not been told yet." + stayWithThem(m.lastWords) + noInvite;
   }
   return "JOB: HELP THEM CHOOSE. If you have not recommended anything yet, recommend one thing and give the reason " +
     "in terms of what they told you. If you have, do not name or describe it again: tell them whichever of these " +
-    "they have not heard and would help most now: how trying it at home and returning it works, when it would " +
-    "arrive, or what the price covers. Speak about washing only if they asked about care. Hold only if they have " +
-    "heard all of that." + noInvite;
+    "KNOWLEDGE covers, they have not heard, and would help most now: how trying it and returning it works, when it " +
+    "would arrive, or what the price covers. Speak about washing only if they asked about care. Hold only if they " +
+    "have heard all of that." + stayWithThem(m.lastWords) + noInvite;
 }

@@ -4599,7 +4599,8 @@ const BEAT_JUDGE_CRITERION =
   "help, question, next step, or goodbye in it. A plain goodbye that leaves the door open is NOT filler. " +
   "AGAINST THE HOUSE RULES: also veto if the line asserts a price, figure, count, product, guarantee, " +
   "or claim the house rules forbid or do not support — a fabricated number, a medical/therapeutic claim " +
-  "the rules bar, a product outside the house's scope, a fact not grounded in what the house sells. But " +
+  "the rules bar (that includes telling someone who raised skin or health that one version suits it better; naming " +
+  "what it is made of or certified to is fine), a product outside the house's scope, a fact not grounded in what the house sells. But " +
   "a MATERIAL, DURABILITY, or QUALITY property grounded in the KNOWLEDGE — it doesn't pill, softens with " +
   "age, holds its shape, is gentler on the fiber, mends for life — is a legitimate PRODUCT fact, NOT a " +
   "medical/therapeutic claim. That ban is for HEALTH or TREATMENT claims (cures, therapy, deep-pressure " +
@@ -7695,7 +7696,7 @@ async function handleChatPost(req: Request): Promise<Response> {
     // Anti-orbit: successive follow-ups must move, not circle. The spent note
     // above quotes what was said; this only binds it.
     const doorNote = !goodbye && cnt >= 2
-      ? " You have already followed up since they last spoke. Do not return to a subject you raised then."
+      ? " You have already followed up since they last spoke. Do not repeat a point you made then."
       : "";
     const groundNote = signedIn
       ? " They are a KNOWN patron — ground the line in their CUSTOMER block (first name, standing, " +
@@ -7714,14 +7715,11 @@ async function handleChatPost(req: Request): Promise<Response> {
     // The table held and this isn't the live-exchange beat: the hold stands alone,
     // with no job beside it inviting the model to speak.
     const tableHolds = beatDecision?.action === "HOLD" && !hotExchange;
-    const theirWords = goodbye
-      ? [...validated.messages].reverse().find((m) => m.role === "user")?.content
-      : null;
-    const saidNote = typeof theirWords === "string" && theirWords.trim()
-      ? ` SUBJECT is what they last wrote about: "${maskContacts(theirWords.trim()).slice(0, 240)}".`
-      : "";
+    const theirWords = [...validated.messages].reverse().find((m) => m.role === "user")?.content;
+    const lastWords = typeof theirWords === "string" ? maskContacts(theirWords.trim()).slice(0, 240) : "";
+    const saidNote = goodbye && lastWords ? ` SUBJECT is what they last wrote about: "${lastWords}".` : "";
     const decision = tableHolds ? "" : (tableChose ? "" : followUpJob({
-      count: cnt, last: lastFollowUp, spoke, stage, signedIn,
+      count: cnt, last: lastFollowUp, spoke, stage, signedIn, lastWords,
       invitedBefore: validated.messages.some((m) =>
         m.role === "assistant" && typeof m.content === "string" && m.content.includes("{{action:signin}}")),
     }) + " ") + FOLLOWUP_STYLE +
@@ -9379,7 +9377,7 @@ async function handleReengage(req: Request): Promise<Response> {
       const goal = open.find((g) => !!section && goalSections(g).includes(section)) || open[0];
       const advanceLine = bubbleDecision
         ? bubbleDecision.detail
-        : followUpJob({ count: 2, last: false, spoke: !!lastSaid, stage, signedIn: signed, invitedBefore: true }) +
+        : followUpJob({ count: 2, last: false, spoke: !!lastSaid, stage, signedIn: signed, invitedBefore: true, lastWords: lastSaid || "" }) +
           " Talk about the product or their question, never about the page or its sections." +
           (lastSaid && goal ? " If it fits naturally, this also serves: " + goal.label : "");
       sys =

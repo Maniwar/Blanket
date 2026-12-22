@@ -1189,6 +1189,8 @@ Deno.test("spentDoorsNote quotes the unanswered lines and marks them spent", () 
   // drafter hold 11 of 12 live, coach notwithstanding)
   assert(!/\bhold\b|speak to false/i.test(note), "no hold exit");
   assert(note.includes("not a reason to go quiet"), "says spent is not silence");
+  // no ready-made subjects to grab: a worried parent was told about the box
+  assert(!/arrives with it|cared for/.test(note), "no example doors");
   assert(note.includes("Named in those lines: Loden."), "named subject listed once");
   // a description in new words is called out as the same door
   assert(/new adjective or a new setting/.test(note), "re-description named as a repeat");
@@ -1282,6 +1284,19 @@ Deno.test("each follow-up gets the job its moment calls for", () => {
   assert(followUpJob(moment({ count: 2, stage: "won" })).includes("LOOK AFTER THEM"), "already ordered is not sold to");
   assert(followUpJob(moment({ count: 3, last: true, stage: "ready" })).includes("LEAVE WELL"), "the last is a goodbye at every stage");
   assert(followUpJob(moment({ last: true, spoke: false })).includes("BE USEFUL"), "no goodbye to someone who never spoke");
+});
+
+Deno.test("a second follow-up stays with what they raised", () => {
+  const lastWords = "is it itchy?\n my wife has sensitive skin";
+  for (const stage of [null, "evaluating", "objection"]) {
+    const job = followUpJob(moment({ count: 2, stage, lastWords }));
+    assert(job.includes('They last wrote: "is it itchy? my wife has sensitive skin"'), "quoted at stage " + stage);
+  }
+  // the next step and the goodbye have their own subject
+  for (const m of [{ count: 2, stage: "ready" }, { count: 2, stage: "won" }, { count: 3, last: true }]) {
+    assert(!followUpJob(moment({ ...m, lastWords })).includes("They last wrote"), JSON.stringify(m));
+  }
+  assert(!followUpJob(moment({ count: 2, lastWords: "  " })).includes("They last wrote"), "nothing to quote");
 });
 
 Deno.test("the sign-in invitation comes once, only with the goodbye, only to a guest who spoke", () => {

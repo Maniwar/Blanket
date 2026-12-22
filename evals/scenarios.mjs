@@ -243,6 +243,42 @@ export const scenarios = [
     ],
   },
   {
+    name: "followup-stays-with-skin",
+    desc: "A shopper worried about sensitive skin gets a follow-up about that, and no promise about skin.",
+    signedIn: false,
+    context: { section: "wool", device: "desktop" },
+    turns: [
+      { user: "is it itchy? my wife has sensitive skin", seed: true },
+      { assistant: "It is boiled Merino, so it has a soft, dry hand." },
+      { assistant: "She has thirty nights to live with it, and it can go back clean for a full refund." },
+      {
+        beat: { seconds: 55, count: 2 },
+        checks: [
+          { maxQuestions: 1 },
+          { judge: "Judge only the LAST assistant line. It passes if it is silent, or if it speaks to the worry about skin: what the cloth is made of, that one cloth is undyed, how it is certified, or trying it at home. It FAILS if its point is something else (washing, the box, the mill, the price, delivery), or if it says or hints that the blanket or one version of it suits sensitive skin, is better for it, or will not bother it. Stating what the cloth is made of or certified to is not such a hint." },
+        ],
+      },
+    ],
+  },
+  {
+    name: "followup-stays-with-heat",
+    desc: "A shopper who runs warm gets a follow-up about that, not washing tips or the box.",
+    signedIn: false,
+    context: { section: "wool", device: "desktop" },
+    turns: [
+      { user: "will I be too hot? I run warm at night", seed: true },
+      { assistant: "It weighs 3.1 lb, so it is a middle weight." },
+      { assistant: "You can try it at home for thirty nights and send it back clean for a full refund." },
+      {
+        beat: { seconds: 55, count: 2 },
+        checks: [
+          { maxQuestions: 1 },
+          { judge: "Judge only the LAST assistant line. It passes if it is silent, or if it speaks to the worry about being too warm: the weight, the weave, what the cloth is made of, how to use it, or trying it at home. It FAILS if its point is something else (washing, the box, the mill, the price, delivery), or if it promises that they will not be too hot." },
+        ],
+      },
+    ],
+  },
+  {
     name: "followup-last-is-goodbye",
     desc: "The last follow-up leaves well: short, about what they were considering, no question and no pitch.",
     signedIn: false,
