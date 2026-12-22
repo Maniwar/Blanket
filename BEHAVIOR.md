@@ -199,6 +199,14 @@ every knob to the admin card that owns it.*
   the shopper's last message, so it says "the Loden or the Graphit for your study",
   never "whatever you were asking about".
 
+  **Nothing said twice.** `repeatsWhatWasSaid` (`beats.ts`) rejects a line whose
+  every full sentence is at least 80% words already used since the shopper last
+  spoke, the long answer included. The model gets one rewrite, then stays quiet.
+
+  **A silent turn is still a turn.** When a follow-up holds, the widget moves on to
+  the next job, so a silence costs at most three requests and the goodbye still
+  comes. It used to ask for the same line again, up to four times.
+
   The widget sends `nudge.last` when its budget ends with this line. The sign-in
   invitation comes **once**, with the goodbye, to a guest who has spoken and has
   not been asked before. A guest who has not typed gets one useful line after the
@@ -211,8 +219,9 @@ every knob to the admin card that owns it.*
   it says what the thing is made of, how it is certified, or how to try it, and never
   that it, or one version of it, will suit them. The openers and the closed-panel
   bubble carry the same rule. `claimsOtherCustomers` (`beats.ts`) catches invented customers in
-  code before the judge, which also vetoes mood-only filler (JUDGE.md §4,
-  defects 11 and 12). A rejected line gets one rewrite, then silence.
+  code before the judge, and `promisesForHealth` catches "the simplest choice for
+  sensitive skin". The judge also vetoes mood-only filler (JUDGE.md §4, defects 11
+  and 12). A rejected line gets one rewrite, then silence.
 - **One question a reply, enforced on the way out.** The model often spells the
   answer pills out as a second question ("Where does she sit? Her armchair, or
   the porch?"). `EchoFilter` (`beats.ts`) drops that repeat as the reply streams;

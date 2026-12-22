@@ -3196,11 +3196,16 @@
        silence — fall through to a graceful line below. */
     if (shell.held && shell.proactive) {
       shell.fail();
-      if (nudgeCount > 0) { nudgeCount--; }
+      /* A held follow-up has had its turn: the next one is the next job, and the
+         last is still the goodbye. Handing the turn back asked for the same line
+         again, so a shopper with nothing new to hear never got a goodbye. */
+      var tookTurn = entryMode === 'nudge';
+      if (!tookTurn && nudgeCount > 0) { nudgeCount--; }
+      if (tookTurn && unacked > 0) { unacked--; }   /* nothing was shown, so nothing went unacknowledged */
       holdAttempts++;
       noteSkip('beat: the register HELD (' + entryMode + ') — the model judged nothing new worth saying (' + holdAttempts + '/' + effHoldBudget() + ' holds)');
       setStreaming(false);
-      if (holdAttempts < effHoldBudget()) { scheduleNudge(true); } /* keep a light presence a while longer */
+      if (holdAttempts < effHoldBudget()) { scheduleNudge(!tookTurn); } /* keep a light presence a while longer */
       return;
     }
     var content = shell.getText();

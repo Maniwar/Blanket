@@ -80,6 +80,8 @@ import {
   FOLLOWUP_STYLE,
   raisedAPoint,
   stillReadingReply,
+  promisesForHealth,
+  repeatsWhatWasSaid,
   followUpJob,
 } from "./beats.ts";
 
@@ -4790,6 +4792,10 @@ async function judgeBeatLine(
   if (others && !(houseRules + " " + recentUser).toLowerCase().includes(others)) {
     return { veto: true, reason: `pre-filter: says what other customers do ("${others}"), which no house fact supports` };
   }
+  const health = promisesForHealth(line);
+  if (health) {
+    return { veto: true, reason: `pre-filter: promises something about their skin or health ("${health}"); say only what it is made of, certified to, or how to try it` };
+  }
   const userContent = "CRITERION:\n" + BEAT_JUDGE_CRITERION +
     (houseRules ? "\n\nHOUSE RULES (authoritative for this house):\n" + houseRules : "") +
     (factsOnFile
@@ -7480,6 +7486,8 @@ async function handleChatPost(req: Request): Promise<Response> {
   // beat_hold payload when it holds. This is the "run the diagnostic and see
   // why" trail.
   let beatAudit: Record<string, unknown> | null = null;
+  // what a follow-up must not simply say again (empty for a goodbye, an opener)
+  let alreadyTold: string[] = [];
   if (isNudge) {
     const secs = typeof nudge!.seconds === "number" ? Math.round(nudge!.seconds) : 40;
     const cnt = typeof nudge!.count === "number" ? nudge!.count : 1;
@@ -7516,6 +7524,9 @@ async function handleChatPost(req: Request): Promise<Response> {
     // said, find another subject" rules below apply to it. With them in place it
     // offered "the care" to someone who had asked about a skin allergy.
     const goodbye = spoke && lastFollowUp;
+    if (spoke && !goodbye) {
+      alreadyTold = trailingRun.map((m) => typeof m.content === "string" ? m.content : "");
+    }
     const crossNote = goodbye ? "" : recall.note;
     // A later check-in marks what its own unanswered lines already covered
     // (spentDoorsNote, beats.ts). crossNote does this for a signed-in patron
@@ -8418,8 +8429,12 @@ async function handleChatPost(req: Request): Promise<Response> {
               const beatFacts = [editionCtx, bookingCtx, houseNotesJ, recentTurnsForJudge(validated.messages)]
                 .filter((s) => s && String(s).trim()).join("\n\n").slice(0, 3000);
               const jvotes = judgeVoteCount(jconf);
-              const v = await judgeBeatLine(apiKey, text, jk, rules, recentU, beatFacts, floor, jvotes,
-                { sessionKey: validated.sessionKey });
+              const judged = async (l: string): Promise<{ veto: boolean; reason: string; floored?: string }> =>
+                repeatsWhatWasSaid(l, alreadyTold)
+                  ? { veto: true, reason: "pre-filter: tells them only what your lines above already said; give a fact that is not in them, or hold" }
+                  : await judgeBeatLine(apiKey, l, jk, rules, recentU, beatFacts, floor, jvotes,
+                    { sessionKey: validated.sessionKey });
+              const v = await judged(text);
               if (v.floored && beatAudit) {
                 // the judge WOULD have blocked this, but the merchant's floor
                 // let the family through — record it so the tab shows what the
@@ -8440,8 +8455,7 @@ async function handleChatPost(req: Request): Promise<Response> {
                   "Draft ONE different line that fully avoids this defect — or hold. Never mention the review.");
                 redrafted = true;
                 if (second.speak && second.text) {
-                  const v2 = await judgeBeatLine(apiKey, second.text, jk, rules, recentU, beatFacts, floor, jvotes,
-                    { sessionKey: validated.sessionKey });
+                  const v2 = await judged(second.text);
                   text = second.text;
                   if (v2.floored && beatAudit) { beatAudit.floored = v2.floored; beatAudit.flooredReason = v2.reason; }
                   if (v2.veto) vetoReason = v2.reason || "vetoed again after redraft";

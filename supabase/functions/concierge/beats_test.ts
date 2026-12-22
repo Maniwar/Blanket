@@ -21,6 +21,8 @@ import {
   followUpJob,
   raisedAPoint,
   stillReadingReply,
+  promisesForHealth,
+  repeatsWhatWasSaid,
   decodeEntities,
   extractPageChunks,
   adaptRequestForModel,
@@ -1314,6 +1316,26 @@ Deno.test("a long reply counts as unread only until its reading time has passed"
     assert(!stillReadingReply(words, Math.round(Math.min(90, words * 0.3))), "after the widget's wait: " + words);
   }
   assert(!stillReadingReply(40, 5), "a short reply is never held for reading");
+});
+
+Deno.test("a follow-up that only repeats the answer above it is caught", () => {
+  const answer = ["You get a 55 × 79 in blanket of 80% merino and 20% organic cotton, with zero polyester, woven to order. " +
+    "It is $589 with duties and U.S. delivery included, so nothing is owed on arrival. It is certified OEKO-TEX Standard 100 Class I."];
+  for (const l of ["The $589 includes duties and U.S. delivery, so nothing is owed when it arrives.",
+    "The cloth is certified OEKO-TEX Standard 100 Class I, and it has zero polyester."]) assert(repeatsWhatWasSaid(l, answer), "repeat: " + l);
+  for (const l of ["You can sleep under it for 30 nights, and send it back clean for a full refund.",
+    "The $589 includes duties and U.S. delivery. It reaches your door in three to five weeks.", // something new beside it
+    "Shall we?", ""]) assert(!repeatsWhatWasSaid(l, answer), "news: " + l);
+  assert(repeatsWhatWasSaid("There is a 30-night trial at home.", ["She has thirty nights at home for the trial."]), "30 is thirty");
+  assert(!repeatsWhatWasSaid("The $589 includes duties and delivery.", []), "nothing said yet");
+});
+
+Deno.test("a promise about skin or health is caught, an open question about it is not", () => {
+  for (const l of ["It's the simplest choice for sensitive skin.", "The undyed one suits sensitive skin best.",
+    "There is no dye in the cloth to react to.", "It won't bother him."]) assert(promisesForHealth(l), "promise: " + l);
+  for (const l of ["For sensitive skin, the certification matters: it is OEKO-TEX Standard 100.",
+    "If you want to talk more about whether it suits your wife's sensitive skin, I'm here.",
+    "I can't promise it won't itch.", "She can judge it on her own skin during the trial."]) assert(!promisesForHealth(l), "fine: " + l);
 });
 
 Deno.test("raisedAPoint tells a question or worry from a remark", () => {

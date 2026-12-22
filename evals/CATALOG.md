@@ -11,7 +11,7 @@ Four layers, in the order they run on a deploy:
 
 | layer | cases | gate? | what it can catch |
 | --- | --- | --- | --- |
-| Beat-engine unit tests | 95 tests | **hard gate** (deploy stops) | logic bugs in the deterministic beat brain, the coach feedback-loop digest, and the NPS trigger/score math |
+| Beat-engine unit tests | 97 tests | **hard gate** (deploy stops) | logic bugs in the deterministic beat brain, the coach feedback-loop digest, and the NPS trigger/score math |
 | Behavior deck | 31 scenarios / 78 checks | advisory in CI (threshold-gated when run with reps) | wrong *replies* — regressions in selling, honesty, tools, lead capture, the NPS capture flow |
 | Config conformance | 15 live rows + 4 named skips + 3 inquiry rows (admin-token-gated) | pass/fail report | knobs that stopped being connected to the live widget |
 | Persona evals | 4 personas / 22 rows | advisory, always exit 0 | failures that only emerge over a real back-and-forth |
@@ -154,6 +154,8 @@ asserts the table's decision. The tables after it cover the rest of `beats.ts`.
 | each follow-up gets the job its moment calls for | position and sales stage pick the job; the last is a goodbye at every stage; no goodbye to someone who never spoke |
 | a second follow-up stays with what they raised | their words are quoted in the two jobs that pick a fact, and nowhere else |
 | a long reply counts as unread only until its reading time has passed | after the widget's own wait (300ms a word, 90s at most) the follow-up may speak, at any length |
+| a follow-up that only repeats the answer above it is caught | "duties and delivery are included" a minute after the answer said so; a line with something new beside it passes |
+| a promise about skin or health is caught, an open question about it is not | "the simplest choice for sensitive skin" is rejected; "whether it suits your wife's skin" is not |
 | raisedAPoint tells a question or worry from a remark | itch, heat and eczema count; a liking, "just looking" and a plain price, delivery or returns question do not |
 | the sign-in invitation comes once, only with the goodbye, only to a guest who spoke | no invitation on any earlier line, to a patron, or twice |
 | the last follow-up to a known patron is a goodbye, not a proposal | `GRACEFUL_CLOSE` goes first on the last line, unless it was already said that day |

@@ -648,6 +648,63 @@ export function claimsOtherCustomers(line: string): string | null {
   return m ? m[0].toLowerCase().replace(/\s+/g, " ") : null;
 }
 
+/** Does the line promise something about a person's skin or health ("the simplest
+ * choice for sensitive skin", "nothing in it to react to")? The house cannot
+ * know that. Weighing it openly is fine: "whether it suits your wife's skin". */
+export function promisesForHealth(line: string): string | null {
+  const condition = "(?:sensitive[- ]skin\\w*|eczema|allerg\\w+|asthma\\w*|psoriasis)";
+  const promise = new RegExp(
+    `\\b(?:suits?|suited|best|better|ideal|perfect|safe|safer|safest|simplest|gentle|gentler|gentlest|kinder)\\b[^.?!]{0,30}\\b${condition}` +
+      "|\\b(?:nothing|no)\\b[^.?!]{0,40}\\bto (?:react to|irritate)\\b" +
+      "|\\b(?:will not|won't|won’t|does not|doesn't|doesn’t) (?:irritate|itch|bother)\\b", "i",
+  );
+  for (const sentence of String(line ?? "").split(/(?<=[.?!])\s+/)) {
+    if (/\b(?:whether|can't|can’t|cannot)\b/i.test(sentence)) continue;
+    const m = promise.exec(sentence);
+    if (m) return m[0];
+  }
+  return null;
+}
+
+const NUMBER_WORDS: Record<string, string> = {
+  two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10",
+  twelve: "12", fifteen: "15", twenty: "20", thirty: "30", forty: "40", fifty: "50", sixty: "60", hundred: "100",
+};
+const SMALL_WORDS = new Set(("the and for you your yours with that this these those are was were not isn has have had can will its " +
+  "from into there their she her hers him his they them which what when who how any all one but would could also just still if " +
+  "than then our ours out more most very only same here may might about because over after before").split(" "));
+
+/** The words that carry a sentence, cut to a rough stem: "includes duties" and
+ *  "duties included" give the same set. */
+function carryingWords(text: string): Set<string> {
+  const plain = text.replace(/\{\{[^{}]*\}\}/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const out = new Set<string>();
+  for (const w of plain.split(/[^a-z0-9]+/)) {
+    const word = NUMBER_WORDS[w] ?? w;
+    if (/^\d+$/.test(word)) out.add(word);
+    else if (word.length > 2 && !SMALL_WORDS.has(word)) out.add(word.slice(0, 5));
+  }
+  return out;
+}
+
+/** Does a follow-up tell them only what the lines above it already said? Asked
+ *  not to repeat itself, the model still gave "duties and delivery are included"
+ *  to someone who had read that a minute earlier, in most replays. A sentence is
+ *  a repeat when at least 80% of its carrying words were already used since they
+ *  last spoke; the line is one when it has a repeat and nothing new beside it. */
+export function repeatsWhatWasSaid(line: string, said: string[]): boolean {
+  const told = carryingWords(said.join(" "));
+  if (!told.size) return false;
+  let repeats = 0;
+  for (const sentence of String(line ?? "").split(/(?<=[.?!])\s+/)) {
+    const words = [...carryingWords(sentence)];
+    if (words.length < 4) continue;
+    if (words.filter((w) => told.has(w)).length / words.length < 0.8) return false;
+    repeats++;
+  }
+  return repeats > 0;
+}
+
 /** The floor a merchant may relax. 'prefilter' is mechanical and NEVER
  * relaxable (a malformed token can't be "allowed"); broken output has no
  * family a merchant would loosen either. */
