@@ -62,7 +62,9 @@ the loss is only the cross-path reuse, minor at this traffic.
 The reach-out judge (`outreach.beatJudge`, default on) adds **one small Haiku
 call per SPOKEN proactive line**. Measured on 21 Dec 2026 on Haiku 5.5: about
 6.8K tokens in (the line plus the grounding facts it is checked against) and
-under 100 out — roughly $0.0007 a line, seven cents per hundred reach-outs. Held beats skip it (nothing to review), and it
+under 100 out — roughly $0.0007 a line, seven cents per hundred reach-outs. In-chat follow-ups before the goodbye add one more
+small call beside it, the repeat check (`retellCheck`): only the draft and the
+concierge's own last lines go in, so it is a fraction of the judge's size. Held beats skip both (nothing to review), and each
 fails open, so a judge outage costs quality review, never availability. Turn
 it off in Engagement → House rules if even that margin matters.
 
