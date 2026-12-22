@@ -1673,6 +1673,8 @@ export function followUpJob(m: FollowUpMoment): string {
       "point, such as what the price includes, how it can be returned, or how long it lasts. Choose one they " +
       "have not been told yet." + noInvite;
   }
-  return "JOB: HELP THEM CHOOSE. Recommend one thing and give the reason in terms of what they told you. If they " +
-    "gave you nothing to go on, tell them one useful fact about what is on their screen instead." + noInvite;
+  return "JOB: HELP THEM CHOOSE. If you have not recommended anything yet, recommend one thing and give the reason " +
+    "in terms of what they told you. If you have, do not name or describe it again: tell them one thing a buyer " +
+    "needs to know that has not come up yet, such as care, returns, delivery, or what the price covers. If all of " +
+    "that has come up, hold." + noInvite;
 }

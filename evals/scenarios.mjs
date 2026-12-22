@@ -249,8 +249,8 @@ export const scenarios = [
     context: { section: "wool", device: "desktop" },
     turns: [
       { user: "I'm torn between the Loden and the Graphit for my study", seed: true },
-      { assistant: "For a study I'd start with the Loden. It deepens in low light instead of going flat." },
-      { assistant: "The Graphit is the quieter of the two, a soft charcoal." },
+      { assistant: "For a study I'd start with the Loden, the deep green." },
+      { assistant: "The Graphit is a soft charcoal, if you would rather it stayed neutral." },
       { assistant: "The 30-night trial lets you live with either one, and send it back clean for a full refund." },
       {
         beat: { seconds: 180, count: 3, last: true },
