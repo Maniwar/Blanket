@@ -4738,13 +4738,12 @@ function authorizedFactsForJudge(kbText: string | null | undefined): string {
     "is invented):\n" + body;
 }
 
-/** A follow-up without what they were already told (retellCheck, beats.ts). Runs
- *  beside the judge, so it adds no wait, and fails open like the judge. */
-async function withoutRepeats(
+/** The point a follow-up tells them a second time, or null (retellCheck, beats.ts).
+ *  Runs beside the judge, so it adds no wait, and fails open like the judge. */
+async function pointAlreadyTold(
   apiKey: string, line: string, said: string[], usage?: { sessionKey?: string | null },
-): Promise<{ line: string; point: string | null }> {
-  const asWritten = { line, point: null };
-  if (!said.some((l) => l.trim())) return asWritten;
+): Promise<string | null> {
+  if (!said.some((l) => l.trim())) return null;
   try {
     const res = await llmFetch("judge", {
       method: "POST",
@@ -4752,13 +4751,13 @@ async function withoutRepeats(
       signal: AbortSignal.timeout(4000),
       body: JSON.stringify({ model: BEAT_JUDGE_MODEL, ...retellCheck(line, said) }),
     }, usage);
-    if (!res.ok) return asWritten;
+    if (!res.ok) return null;
     // deno-lint-ignore no-explicit-any
     const j = await res.json() as any;
     // deno-lint-ignore no-explicit-any
-    return readRetell(line, (j.content || []).find((b: any) => b.type === "tool_use" && b.name === "compare")?.input);
+    return readRetell((j.content || []).find((b: any) => b.type === "tool_use" && b.name === "compare")?.input);
   } catch {
-    return asWritten;
+    return null;
   }
 }
 
@@ -8483,25 +8482,23 @@ async function handleChatPost(req: Request): Promise<Response> {
               const beatFacts = [editionCtx, bookingCtx, houseNotesJ, recentTurnsForJudge(validated.messages)]
                 .filter((s) => s && String(s).trim()).join("\n\n").slice(0, 3000);
               const jvotes = judgeVoteCount(jconf);
-              // the line comes back too: a repeat at its end is cut, not rewritten
-              const judged = async (l: string): Promise<{ veto: boolean; reason: string; floored?: string; line: string }> => {
+              const judged = async (l: string): Promise<{ veto: boolean; reason: string; floored?: string }> => {
                 const repeat = (point: string) =>
-                  ({ line: l, veto: true, reason: `${REPEAT_VETO} ("${point}"); ${
+                  ({ veto: true, reason: `${REPEAT_VETO} ("${point}"); ${
                     onlyTheirDoubt ? "leave it out: another fact on that very doubt, or hold"
                       : `leave it out and say something new${hasMoreToSay ? "" : ", or hold"}`}` });
                 if (mustBeNews && alreadyTold.length && closesTooEarly(l)) {
-                  return { line: l, veto: true, reason: "pre-filter: closes the conversation while it is still open; no goodbye, no survey" };
+                  return { veto: true, reason: "pre-filter: closes the conversation while it is still open; no goodbye, no survey" };
                 }
                 if (repeatsWhatWasSaid(l, alreadyTold)) return repeat("the same words");
                 const usage = { sessionKey: validated.sessionKey };
-                const [v, kept] = await Promise.all([
+                const [v, told] = await Promise.all([
                   judgeBeatLine(apiKey, l, jk, rules, recentU, beatFacts, floor, jvotes, usage),
-                  mustBeNews ? withoutRepeats(apiKey, l, alreadyTold, usage) : { line: l, point: null },
+                  mustBeNews ? pointAlreadyTold(apiKey, l, alreadyTold, usage) : null,
                 ]);
-                return kept.point && !v.veto ? repeat(kept.point) : { ...v, line: kept.line };
+                return told && !v.veto ? repeat(told) : v;
               };
               const v = await judged(text);
-              if (!v.veto) text = v.line;
               if (v.floored && beatAudit) {
                 // the judge WOULD have blocked this, but the merchant's floor
                 // let the family through — record it so the tab shows what the
@@ -8524,7 +8521,7 @@ async function handleChatPost(req: Request): Promise<Response> {
                 redrafted = true;
                 if (second.speak && second.text) {
                   const v2 = await judged(second.text);
-                  text = v2.veto ? second.text : v2.line;
+                  text = second.text;
                   if (v2.floored && beatAudit) { beatAudit.floored = v2.floored; beatAudit.flooredReason = v2.reason; }
                   if (v2.veto) vetoReason = v2.reason || "vetoed again after redraft";
                 } else {

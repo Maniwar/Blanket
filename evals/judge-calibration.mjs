@@ -164,8 +164,9 @@ const RETELLS = [
   { said: [ITCH], repeats: true, line: "If it is the feel you are unsure of, she can sleep under it for a few nights and decide. Would you like to see the Loden and the Graphit side by side?" },
   { said: [ITCH], repeats: true, line: "If you want to test it on her own skin first, the trial is built for that: she sleeps under it, and if it isn't right, it goes back clean for a full refund. The $589 already includes duties and U.S. delivery, so nothing is owed on arrival." },
   { said: [PRICE], repeats: true, line: "The mill mends it for life, so a pulled thread is not the end of it. It is woven to order and reaches your door in three to five weeks." },
-  { said: [PRICE], repeats: false, line: "The $589 includes duties and U.S. delivery, so nothing is owed when it arrives. And you can sleep under it for 30 nights and send it back clean for a full refund.",
-    sends: "The $589 includes duties and U.S. delivery, so nothing is owed when it arrives." },
+  { said: [PRICE], repeats: true, line: "The $589 includes duties and U.S. delivery, so nothing is owed when it arrives. And you can sleep under it for 30 nights and send it back clean for a full refund." },
+  { said: [ITCH], repeats: true, line: "Take your time with it. The 30-night trial means she can judge it on her own skin, not from a page, and the $589 includes duties and U.S. delivery." },
+  { said: ["The Loden is the deep green one, dyed with alder bark. Take your time."], repeats: false, line: "The Loden is woven to order, so allow three to five weeks to your door." },
   { said: [ITCH], repeats: false, line: "If it helps, the Ungefärbt is the undyed fleece, so there is no dye in the cloth at all." },
   { said: [ITCH], repeats: false, line: "It washes on a cold wool cycle, and airing it out handles most everyday use." },
   { said: [PRICE], repeats: false, line: "The $589 includes duties and U.S. delivery, so nothing is owed when it arrives." },
@@ -186,9 +187,7 @@ async function retells(c) {
   });
   if (!res.ok) return { said: null, by: `HTTP ${res.status}` };
   const input = ((await res.json()).content || []).find((b) => b.type === "tool_use")?.input;
-  const out = readRetell(c.line, input);
-  // a repeat after something new is cut from the line, so `sends` names what must be left
-  return { said: c.sends ? out.point !== null || out.line !== c.sends : out.point !== null || out.line !== c.line, by: JSON.stringify(input) };
+  return { said: readRetell(input) !== null, by: JSON.stringify(input) };
 }
 
 async function verdict(c, turns) {

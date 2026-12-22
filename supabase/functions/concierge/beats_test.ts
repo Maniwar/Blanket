@@ -1356,23 +1356,16 @@ Deno.test("the same point in new words: what is asked, and which answers count",
   const req = JSON.stringify(retellCheck("Try it at home. {{action:signin}}", ["There is a 30-night trial. {{reply:Show me}}"]));
   assert(req.includes("There is a 30-night trial.") && req.includes("Try it at home."), "both sides are shown");
   assert(!req.includes("{{"), "no raw tokens");
-  const two = "The price includes duties and delivery, 1.5 lb and all. And you can sleep under it for 30 nights. {{reply:Order}}";
   const row = (number: number, repeats: boolean, said_before = "a 30-night trial") => ({ number, main_point: "the  trial", said_before, repeats });
   const asked = (l: string) => (retellCheck(l, ["x"]) as { messages: { content: string }[] }).messages[0].content.split("NEW MESSAGE:\n")[1];
   assertEq(asked("It has 1.5 lb. U.S. delivery is included. Want to see it? {{reply:Which one? The green.}} {{reply:No}}").split("\n").length, 3,
     "three sentences: 1.5 and U.S. are not ends, chips stay with their sentence");
-  const read = (line: string, ...sentences: unknown[]) => readRetell(line, { sentences });
-  const untouched = (got: unknown, why: string) => assertEq(JSON.stringify(got), JSON.stringify({ line: two, point: null }), why);
-  assertEq(read(two, row(1, false), row(2, true)).line, "The price includes duties and delivery, 1.5 lb and all.", "a repeat at the end is cut");
-  assertEq(read(two, row(1, true), row(2, false)).point, "the trial", "a repeat may not lead into something new");
-  untouched(read(two, row(1, false), row(2, false)), "all new");
-  assertEq(read("Take your time with it. You can sleep under it for 30 nights.", row(1, false), row(2, true)).point, "the trial", "a cut may not leave filler");
-  assertEq(read(two, row(1, true), row(2, true)).point, "the trial", "nothing new: blocked, with the point");
-  assertEq(read("Try it for 30 nights. Shall I show you the colors?", row(1, true), row(2, false)).point, "the trial", "a question does not rescue a repeat");
-  untouched(read(two, row(1, true, " "), row(2, true, "")), "no earlier words, no block");
-  untouched(read(two, row(9, true)), "no such sentence");
+  const read = (...sentences: unknown[]) => readRetell({ sentences });
+  assertEq(read(row(1, false), row(2, false)), null, "all new");
+  assertEq(read(row(1, false), row(2, true)), "the trial", "one repeated sentence is enough, and its point is named");
+  assertEq(read(row(1, true, " "), row(2, true, "")), null, "no earlier words, no block");
   for (const broken of [undefined, null, {}, { sentences: "no" }, { sentences: [null, {}] }]) {
-    untouched(readRetell(two, broken), "fails open");
+    assertEq(readRetell(broken), null, "fails open");
   }
 });
 

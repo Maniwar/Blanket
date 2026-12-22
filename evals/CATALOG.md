@@ -156,7 +156,7 @@ asserts the table's decision. The tables after it cover the rest of `beats.ts`.
 | a long reply counts as unread only until its reading time has passed | after the widget's own wait (300ms a word, 90s at most) the follow-up may speak, at any length |
 | a follow-up that only repeats the answer above it is caught | "duties and delivery are included" a minute after the answer said so; a line with something new beside it passes |
 | the first follow-up is told what the answer on their screen covered | the end of a long answer is quoted; silence is offered after a doubt, never after a price question |
-| the same point in new words: what is asked, and which answers count | a repeat at the end is cut, one that opens the line blocks it, a question does not rescue a repeat, anything unreadable changes nothing |
+| the same point in new words: what is asked, and which answers count | one repeated sentence is enough to block a line, a repeat with no earlier words behind it is not, anything unreadable changes nothing |
 | a follow-up before the last may not close the conversation | the survey and the wind-down button are blocked until the last line |
 | a promise about skin or health is caught, an open question about it is not | "the simplest choice for sensitive skin" is rejected; "whether it suits your wife's skin" is not |
 | raisedAPoint tells a question or worry from a remark | itch, heat and eczema count; a liking, "just looking" and a plain price, delivery or returns question do not |
@@ -207,7 +207,7 @@ binary LLM judge — yes/no on one concrete criterion; no `temperature`, which t
 current models reject; it is given the house facts and writes its evidence before
 its verdict). `judge-calibration.mjs` holds 54 replies with known answers for the
 scenarios that have been fixed after failing repeatedly, and the judge must get them right.
-It also holds 15 follow-ups with known answers for the live repeat check (`retellCheck`). The
+It also holds 17 follow-ups with known answers for the live repeat check (`retellCheck`). The
 runner repeats each scenario `EVAL_REPS` times and reports a **pass rate**
 per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.
 

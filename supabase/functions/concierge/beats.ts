@@ -756,8 +756,7 @@ export const REPEAT_VETO = "pre-filter: already told them this";
 
 const SENTENCES = new Intl.Segmenter("en", { granularity: "sentence" });
 
-/** A line's sentences, joined back exactly by "". "U.S. delivery" is not an end,
- *  a widget token is never split, and one that follows a sentence stays with it. */
+/** A line's sentences. "U.S. delivery" is not an end, a widget token is never split, and one that follows a sentence stays with it. */
 function sentencesOf(line: string): string[] {
   const out: string[] = [];
   for (const { segment } of SENTENCES.segment(String(line ?? ""))) {
@@ -782,6 +781,7 @@ export function retellCheck(line: string, said: string[]): Record<string, unknow
       "A sentence REPEATS when its main point is in the earlier messages, even in other words, and even if it adds " +
       "encouragement, a reason to care, or one more detail of the same offer. Earlier: 'It has a five-year warranty.' " +
       "New: 'If anything fails in the first five years, we repair it free, so there is little to worry about.' Repeats. " +
+      "A sentence that joins such a point to a new one also repeats; naming the known thing in passing does not. " +
       "A sentence DOES NOT REPEAT when its main point is new: a fact, an answer, a question, a choice to make, or a " +
       "next step that is not in the earlier messages. Being about the same product or the same worry is not a repeat. " +
       "Reply with a single tool call that lists every sentence.",
@@ -818,29 +818,18 @@ export function retellCheck(line: string, said: string[]): Record<string, unknow
   };
 }
 
-/** What to do with a draft, given that comparison. A repeat at the end is cut and
- *  the rest is sent. Any other repeat blocks the line, and `point` says what was
- *  repeated: allowed to lead into something new, it opened two of three follow-ups
- *  on the live page with the trial or the duties again. A question alone does not
- *  rescue a repeat either. Anything unreadable leaves the line as it was, and a
- *  repeat with no earlier words behind it doesn't count. */
-export function readRetell(line: string, input: unknown): { line: string; point: string | null } {
+/** The first point a draft says again, or null when all of it is new. One repeated
+ *  sentence is enough to send the line back for its rewrite: allowed to lead into
+ *  something new, a repeat opened two of three follow-ups on the live page, and
+ *  cutting it out left stubs ("The simplest test is your wife's own bed.").
+ *  Anything unreadable, and a repeat with no earlier words behind it, is let go. */
+export function readRetell(input: unknown): string | null {
   const rows = (input as { sentences?: unknown } | null | undefined)?.sentences;
-  const parts = sentencesOf(line);
-  const points = new Map<number, string>();
   for (const r of Array.isArray(rows) ? rows : []) {
     const said = typeof r?.said_before === "string" ? r.said_before.trim() : "";
-    if (r?.repeats !== true || !said || !parts[r.number - 1]) continue;
-    points.set(r.number - 1, String(r.main_point || said).replace(/\s+/g, " ").trim().slice(0, 90));
+    if (r?.repeats === true && said) return String(r.main_point || said).replace(/\s+/g, " ").trim().slice(0, 90);
   }
-  if (!points.size) return { line, point: null };
-  const isNewStatement = (s: string, n: number) => !points.has(n) && !/\?/.test(s.replace(/\{\{[^{}]*\}\}/g, ""));
-  const point = [...points.values()][0];
-  if (!parts.some(isNewStatement)) return { line, point };
-  while (points.has(parts.length - 1)) parts.pop();
-  // what is left must still say something: not "Take your time with it."
-  if (parts.some((_, n) => points.has(n)) || carryingWords(parts.join("")).size < 5) return { line, point };
-  return { line: parts.join("").trim(), point: null };
+  return null;
 }
 
 /** The floor a merchant may relax. 'prefilter' is mechanical and NEVER
