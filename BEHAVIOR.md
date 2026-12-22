@@ -177,7 +177,7 @@ every knob to the admin card that owns it.*
 
   | line | job |
   | --- | --- |
-  | 1st | **Pick up their thread**: the fact they would ask for next, or an easy choice |
+  | 1st | **Pick up their thread**: something the answer left out that they would ask for next, or an easy choice |
   | 2nd, browsing or engaged | **Help them choose**: one recommendation with a reason from what they said; if one was already made, the trial, the delivery time or what the price covers, whichever they have not heard |
   | 2nd, evaluating or objecting | **Clear the likely doubt**: what the price covers, how returns work, how long it lasts |
   | 2nd, ready | **Make it easy**: the next step and the button for it |
@@ -202,9 +202,23 @@ every knob to the admin card that owns it.*
   **No line that only repeats.** `repeatsWhatWasSaid` (`beats.ts`) rejects a line whose
   every full sentence is at least 80% words already used since the shopper last
   spoke, the long answer included. The model gets one rewrite, then stays quiet.
-  It compares words, not meaning: a fact told again in new words still passes. On
-  the live page (2026-12-22) the first follow-up named the 30-night trial again
-  right after an answer that had mentioned it, in two visits of two.
+  That compares words. For the same point in **new** words, a small model
+  (`retellCheck`) compares each sentence with those earlier lines, beside the judge,
+  so it adds no wait. A repeat at the end is cut and the rest is sent. A line with
+  no new statement in it is blocked. Before this (2026-12-22), about half of the
+  first follow-ups after a price or itch question offered the same trial again.
+
+  **The 1st line knows what the answer said** (`toldInAnswerNote`). What it does next
+  depends on what they raised, decided in code:
+
+  | they raised | the 1st follow-up |
+  | --- | --- |
+  | the price | what the price covers, the trial, repairs, how long it lasts or delivery, whichever the answer left out; it is not offered silence |
+  | a doubt (itch, too warm, an allergy) | the trial, if the answer did not mention it; else a fact on that very point; else silence until the goodbye |
+  | anything else | something the answer left out |
+
+  Offered silence after a price question, it took it in 8 of 8 replays with plenty
+  untold. Made to speak after a doubt, it gave washing tips to someone who sleeps hot.
 
   **A silent turn is still a turn.** When a follow-up holds, the widget moves on to
   the next job, so a silence costs at most three requests and the goodbye still

@@ -86,6 +86,7 @@ import {
   readRetell,
   retellCheck,
   toldInAnswerNote,
+  weighsPrice,
   followUpJob,
 } from "./beats.ts";
 
@@ -7518,6 +7519,8 @@ async function handleChatPost(req: Request): Promise<Response> {
   let alreadyTold: string[] = [];
   // the action table's own business (a blocked order, say) may need saying twice
   let mustBeNews = false;
+  // a blocked first follow-up on the price is redrafted, never offered silence
+  let hasMoreToSay = false;
   if (isNudge) {
     const secs = typeof nudge!.seconds === "number" ? Math.round(nudge!.seconds) : 40;
     const cnt = typeof nudge!.count === "number" ? nudge!.count : 1;
@@ -7570,6 +7573,7 @@ async function handleChatPost(req: Request): Promise<Response> {
       ? toldInAnswerNote(alreadyTold.join(" "), lastWords)
       : "";
     // only a question that can be fully answered offers silence on the first beat
+    hasMoreToSay = spoke && !goodbye && cnt <= 1 && weighsPrice(lastWords);
     const mayRunDry = cnt <= 1 && spentNote.includes("set speak to false");
     // The Sales Ledger decides this beat's action — numbers, not guessing.
     // Signed-out or any failure → null → the prompt's own judgment applies.
@@ -8473,7 +8477,7 @@ async function handleChatPost(req: Request): Promise<Response> {
               // the line comes back too: a repeat at its end is cut, not rewritten
               const judged = async (l: string): Promise<{ veto: boolean; reason: string; floored?: string; line: string }> => {
                 const repeat = (point: string) =>
-                  ({ line: l, veto: true, reason: `${REPEAT_VETO} ("${point}"); say something your lines above leave out, or hold` });
+                  ({ line: l, veto: true, reason: `${REPEAT_VETO} ("${point}"); say something your lines above leave out${hasMoreToSay ? "" : ", or hold"}` });
                 if (repeatsWhatWasSaid(l, alreadyTold)) return repeat("the same words");
                 const usage = { sessionKey: validated.sessionKey };
                 const [v, kept] = await Promise.all([
@@ -8501,7 +8505,8 @@ async function handleChatPost(req: Request): Promise<Response> {
                   "YOUR PREVIOUS DRAFT WAS BLOCKED by a review judge before sending.\n" +
                   `Blocked line: "${firstKill.line.slice(0, 200)}"\n` +
                   `Reason: ${firstKill.reason.slice(0, 200)}\n` +
-                  "Draft ONE different line that fully avoids this defect — or hold. Never mention the review.");
+                  "Draft ONE different line that fully avoids this defect" + (hasMoreToSay ? "" : " — or hold") +
+                  ". Never mention the review.");
                 redrafted = true;
                 if (second.speak && second.text) {
                   const v2 = await judged(second.text);

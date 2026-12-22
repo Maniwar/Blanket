@@ -155,6 +155,12 @@ export function hasPendingAsk(trailingRunLines: string[]): boolean {
  *  of a long answer (often the trial) came back a minute later as news. */
 const quotable = (l: string) => l.replace(/\{\{[^{}]*\}\}/g, "").replace(/\s+/g, " ").trim().slice(0, 1500);
 
+/** They are weighing the price: after the answer there is always something left to
+ *  say, so this first follow-up is not offered silence. */
+export function weighsPrice(lastWords: string): boolean {
+  return /[$€£]\s?\d|\b(?:pric\w+|cost\w*|expensive|afford\w*|worth|budget)\b/i.test(lastWords);
+}
+
 /** The first follow-up's version of spentDoorsNote. Nothing told it what the
  *  answer on their screen had covered, so it offered the same trial again in new
  *  words in about half of the replays. What is left to say depends on what they
@@ -165,10 +171,9 @@ const quotable = (l: string) => l.replace(/\{\{[^{}]*\}\}/g, "").replace(/\s+/g,
 export function toldInAnswerNote(answer: string, lastWords: string): string {
   const said = typeof answer === "string" ? quotable(answer) : "";
   if (!said) return "";
-  const price = /[$€£]\s?\d|\b(?:pric\w+|cost\w*|expensive|afford\w*|worth|budget)\b/i.test(lastWords);
   return ` YOUR ANSWER, still on their screen: "${said}". They have read it. Every fact, offer and policy in it ` +
     "is told, the ones at the end too, and the same point in other words is still the same point. Do not mention " +
-    "your answer or what it left out. " + (price
+    "your answer or what it left out. " + (weighsPrice(lastWords)
       ? "They are weighing the price. Tell them one of these that KNOWLEDGE covers and your answer did not: what " +
         "the price includes, trying it and returning it, repairs, how long it lasts, when it arrives."
       : DOUBT_RE.test(lastWords)

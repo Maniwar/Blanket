@@ -157,6 +157,15 @@ follow-ups before the goodbye, `repeatsWhatWasSaid` (a line made only of words u
 since the shopper last spoke). A line they reject gets the same single redraft as
 any other veto.
 
+**One check runs beside the judge**: `retellCheck` asks the same small model whether
+each sentence of a follow-up tells the shopper something new (BEHAVIOR.md has the
+rule). It is a separate question because the judge is told to pass a line when
+unsure, and it sees earlier messages cut to 220 characters. It fails open. The
+action table's own lines, such as a blocked order, are exempt: those may need saying
+twice. A line blocked as a repeat (`REPEAT_VETO`) is kept out of the "recent blocked
+drafts" shown to the writer in other conversations, where the same fact may be news.
+Known answers for it run with `evals/judge-calibration.mjs`.
+
 **Widget controls are single-sourced, and the judge never sees the raw token.**
 Every `{{…}}` the app renders (`{{action:signin|commission|snooze}}`, `{{form:…}}`,
 `{{reply:…}}`, `{{nps}}`, `{{img:…}}`, `{{video:…}}`) lives in one registry —
