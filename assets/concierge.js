@@ -2075,7 +2075,7 @@
         wool: 'Guten Abend. The cloth you\u2019re reading about \u2014 I can tell you which of the three would suit the room you have in mind.',
         label: 'Guten Abend. Care questions are my favorite kind \u2014 wool asks less than people think. Ask me anything.',
         ritual: 'Guten Abend. If this one is meant as a gift, the register card can carry another name \u2014 I can arrange it.',
-        reserve: 'Guten Abend. Your number is held while you decide. If it helps, tell me the room \u2014 I\u2019ll suggest the cloth.'
+        reserve: 'Guten Abend. The price covers duties and U.S. delivery, and you have thirty nights to be sure. Tell me the room and I\u2019ll suggest the cloth.'
       };
       showOutreach('dwell', lines[sec] ||
         'Guten Abend. I\u2019m the mill\u2019s concierge \u2014 tell me the room it\u2019s for, and I\u2019ll tell you the cloth.');
@@ -2099,12 +2099,12 @@
       }
       var sec = currentSection();
       var lines = {
-        wool: 'Still with the cloth? Woven to order at four yards an hour — 15,000 a year, never more. I can hold the right one for your room whenever you like.',
-        ritual: 'Picture the Feierabend hour with it across your knees. If a name should go on the register card, I can arrange that too.',
-        reserve: 'Your number is still held. When you’re ready I can open the register in a moment — no payment, this is a demonstration.'
+        wool: 'Not sure which of the three? Tell me how much light the room gets and I’ll name one.',
+        ritual: 'Choosing for someone else? Tell me a little about them and I’ll help you pick.',
+        reserve: 'If a question is holding you back, ask me. Delivery, returns and care are all things I can answer here.'
       };
       showOutreach('dwell2', lines[sec] ||
-        'One more thought — about twelve dollars a year across the fifty it takes to be inherited, and mended for life. I’m here when you’d like to talk it through.');
+        'If you’re weighing it up, ask me anything. I can tell you what the price covers and how returns work.');
     }, dwell2Ms);
   })();
 
@@ -2675,16 +2675,16 @@
     if (authEmail) {
       var s = {
         wool: 'Still weighing the cloth? Tell me the room and I’ll point you to the one that suits it.',
-        reserve: 'Your number is held while you decide — say the word and I’ll open the register.',
-        ritual: 'Thinking it over? A companion cloth for another room is an easy addition whenever you like.'
+        reserve: 'Anything you’d like to check before you order? Delivery, returns, care: ask me here.',
+        ritual: 'If this one is a gift, the register card can carry their name. I can arrange it.'
       };
-      return s[sec] || 'Still here whenever you’d like to pick this back up — anything I can pull up for you?';
+      return s[sec] || 'Would it help to talk through which cloth suits the room you have in mind?';
     }
     var a = {
       wool: 'Guten Abend — the cloth you’re reading about comes in three. Tell me the room and I’ll suggest one.',
       label: 'Questions about care or the weave? Ask me anything — wool asks less than people think.',
       ritual: 'If this one is a gift, the register card can carry another name — I can arrange it.',
-      reserve: 'Your number is held while you decide. Tell me the room and I’ll suggest the cloth.'
+      reserve: 'The price covers duties and U.S. delivery. Tell me the room and I’ll suggest the cloth.'
     };
     return a[sec] || 'Guten Abend — I’m the mill’s concierge. Tell me the room it’s for and I’ll tell you the cloth.';
   }
@@ -3284,15 +3284,34 @@
     if (nudgeTimer) { clearTimeout(nudgeTimer); nudgeTimer = null; }
   }
 
-  /* The concierge keeps a light, human presence while the panel is open — it
-     circles back a couple of times with substance, then settles into occasional
-     "still here whenever you need me" check-ins at growing intervals, the way a
-     good clerk lingers nearby without hovering. Quiet mode stops it entirely. */
-  /* First rung leads FAST — the moments after a customer's message are the
-     hottest in the conversation, and dead air there loses them; later rungs
-     back off. All overridable (nudge1Ms…nudge5Ms), all scaled by the dial. */
-  var NUDGE_DELAYS = [8000, 30000, 90000, 180000, 300000]; /* last value repeats */
-  var NUDGE_CAP = 6;            /* total proactive check-ins before it fully rests */
+  /* Three follow-ups to a silence, each with its own job (beats.ts followUpJob):
+     pick up their thread, help with the next decision, then a short goodbye. The
+     gaps grow, because a person who has not answered twice is busy, not lost. It
+     used to allow six and up, and a visitor who said one word got five lines in
+     four minutes. All overridable (nudge1Ms…nudge5Ms), all scaled by the dial. */
+  var NUDGE_DELAYS = [20000, 75000, 180000, 300000, 300000]; /* last value repeats */
+  var NUDGE_CAP = 3;            /* follow-ups to one silence; the last is a goodbye */
+  function followUpCap() {
+    var o = orCfg();
+    var cap = (typeof o.nudgeCap === 'number' && o.nudgeCap >= 0) ? o.nudgeCap
+      : Math.max(1, NUDGE_CAP + (assertLevel() - 3));
+    return cap;
+  }
+  function visitorSpoke() {
+    for (var i = 0; i < history.length; i++) { if (history[i].role === 'user') { return true; } }
+    return false;
+  }
+  /* Follow-ups already on their screen since they last spoke. Counted from the
+     transcript as well as the counter: a reload or a re-open used to hand the
+     concierge a fresh budget over the same unanswered lines. Lines over an hour
+     old belong to an earlier sitting. The first of the run is the reply itself. */
+  function followUpsSent() {
+    var n = 0, since = Date.now() - 3600000;
+    for (var i = history.length - 1; i >= 0 && history[i].role === 'assistant'; i--) {
+      if ((history[i].ts || 0) > since) { n++; }
+    }
+    return Math.max(nudgeCount, n - 1);
+  }
   var UNACKED_CAP = 2;          /* stop after this many reach-outs with no sign of life */
   var HOLD_BUDGET = 4;          /* consecutive silent holds before the bot rests */
   /* Effective caps: the admin's outreach config wins outright; otherwise the
@@ -3322,10 +3341,12 @@
     if (quietMode) { noteSkip('nudge: QUIET MODE — pauses for ' + Math.round(effQuietMs() / 60000) + 'min; lifts by itself, on reload, or when you type'); return; }
     if (checkoutOpen()) { noteSkip('nudge: the register sheet is open — never interrupt an order'); return; }
     var o = orCfg();
-    /* Effective caps scale with assertiveness: a more driving concierge circles
-       back a couple more times; admin nudgeCap overrides entirely. */
-    var cap = (typeof o.nudgeCap === 'number') ? o.nudgeCap : (NUDGE_CAP + (assertLevel() - 3));
-    if (nudgeCount >= cap) { noteSkip('nudge: follow-up budget spent (' + nudgeCount + '/' + cap + ' this visit)'); return; }
+    /* Effective caps scale with assertiveness; admin nudgeCap overrides. Someone
+       who has not said a word gets one follow-up after the greeting, not a series. */
+    var spoke = visitorSpoke();
+    var cap = spoke ? followUpCap() : Math.min(1, followUpCap());
+    var sent = followUpsSent();
+    if (sent >= cap) { noteSkip('nudge: follow-up budget spent (' + sent + '/' + cap + ' since they last spoke) — quiet until they write'); return; }
     /* Don't talk into the void: if the last couple of reach-outs went completely
        unacknowledged (no scroll, tap, type, or return to the tab), the visitor
        isn't watching — pause. Any sign of life resets this and resumes us. */
@@ -3335,10 +3356,8 @@
     if (!history.length || history[history.length - 1].role !== 'assistant') { noteSkip('nudge: waiting — last word is the visitor\'s or no exchange yet'); return; }
     /* Normally we only circle back once the visitor has spoken — but a signed-in
        patron we already know earns a proactive follow-up even before they type. */
-    var spoke = false, i;
-    for (i = 0; i < history.length; i++) { if (history[i].role === 'user') { spoke = true; break; } }
     if (!spoke && !authEmail && o.anonNudges !== true) { noteSkip('nudge: anonymous visitor has not typed yet — the bot waits for them (default; enable "Follow up with guests before they’ve typed" in Tuning â Engagement â â¢ to change)'); return; }
-    var idx = Math.min(nudgeCount, NUDGE_DELAYS.length - 1);
+    var idx = Math.min(sent, NUDGE_DELAYS.length - 1);
     var wait = NUDGE_DELAYS[idx];
     if (idx === 0 && typeof o.nudge1Ms === 'number') { wait = o.nudge1Ms; }
     if (idx === 1 && typeof o.nudge2Ms === 'number') { wait = o.nudge2Ms; }
@@ -3382,10 +3401,10 @@
         noteSkip('nudge: stood down at fire time — the visitor spoke last (their reply resets the ladder)');
         return;
       }
-      nudgeCount++;
+      nudgeCount = sent + 1;
       unacked++;                 /* this reach-out is unacknowledged until they show a sign of life */
       entryMode = 'nudge';
-      pendingNudge = { seconds: Math.round(wait / 1000), count: nudgeCount, signedIn: !!authEmail };
+      pendingNudge = { seconds: Math.round(wait / 1000), count: nudgeCount, last: nudgeCount >= cap, signedIn: !!authEmail };
       noteSkip('nudge: FIRED (#' + nudgeCount + ') — requesting the line now');
       performRequest({ quiet: true }); /* no phantom typing if it holds */
     }, wait);
@@ -4651,7 +4670,7 @@
        window.FEIER_CX_DEBUG = true to also see each skip logged live. */
     status: function () {
       var oc = orCfg();
-      var cap = (typeof oc.nudgeCap === 'number') ? oc.nudgeCap : (NUDGE_CAP + (assertLevel() - 3));
+      var cap = followUpCap();
       var ucap = effUnackedCap();
       var spoke = false, i;
       for (i = 0; i < history.length; i++) { if (history[i].role === 'user') { spoke = true; break; } }
@@ -4677,7 +4696,7 @@
         quietRemainingMs: quietMode ? Math.max(0, quietUntil - Date.now()) : 0,
         wrappedUp: wrappedUp,
         visitorHasTyped: spoke,
-        nudgeCount: nudgeCount,
+        nudgeCount: followUpsSent(),
         nudgeCap: cap,
         unacked: unacked,
         unackedCap: ucap,

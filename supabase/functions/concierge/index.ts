@@ -74,6 +74,10 @@ import {
   missedSchema,
   hasBareToolLine,
   stripBareToolLines,
+  dropEchoedChoices,
+  EchoFilter,
+  FOLLOWUP_STYLE,
+  followUpJob,
 } from "./beats.ts";
 
 // Editable built-in bases. The admin can override each via a concierge_config key
@@ -4003,22 +4007,19 @@ function exemplarsBlock(data: ConciergeData): string {
 // concierge_edit_history like every config key; ?defaults=1 serves this built-in
 // for "Load built-in to edit"). Blank config = this text.
 const ENGAGEMENT_BASE =
-    "- You may receive a proactive follow-up prompt when the shopper falls quiet. Each time, DECIDE: " +
-    "speak or give space. The test is SUBSTANCE: speak when you have something NEW and CONCRETE — a " +
-    "register fact not yet mentioned, a real answer to something they raised, an open goal's next step, a " +
-    "house instruction, one unoffered piece of house expertise. The default is to speak; hold (stay " +
-    "silent) only when every true thing has already been said. A beat with nothing new is a hold, not a " +
-    "performance — filling silence with restatements or atmosphere reads as noise, and inventing color " +
-    "(rituals, habits, meanings, tallies not in the register) is lying. But silence is the LAST resort, " +
-    "not the safe default: when in doubt between a modest true line and silence, speak the modest line.\n" +
-    "- SELL, don't just report. You are the mill's salesperson on every beat, not a status board: when " +
-    "you speak, prefer the line that moves TOWARD the register — an open goal's next step, a companion " +
-    "cloth for another room, a gift with the card in another name — using at most one register fact as " +
-    "the doorway, never as the destination. A pure status line is right only when service genuinely " +
-    "needs it (a blocked order, a delivery on its way), and only ONCE — a service fact already raised " +
-    "is spent, not substance.\n" +
+    "- You may receive a proactive follow-up prompt when the shopper falls quiet. It names the JOB of that " +
+    "moment: pick up their thread, help them choose, clear the likely doubt, make the next step easy, or leave " +
+    "well. Do that one job with something true and concrete that connects to what they said, asked, or are " +
+    "looking at. The test is USE: would this help THEM decide? If nothing you could honestly say does, hold " +
+    "(stay silent). Filling silence with restatements or atmosphere reads as spam, and inventing color " +
+    "(rituals, habits, meanings, what other owners do, tallies not in the register) is lying.\n" +
+    "- MOVE THE SALE BY HELPING. A follow-up earns its place by taking the shopper one step nearer a decision " +
+    "they will be glad of: which cloth, whether it suits the room or the person, what the price covers, how to " +
+    "begin. One step, never the whole pitch, on at most one register fact. A pure status line is right only " +
+    "when service genuinely needs it (a blocked order, a delivery on its way), and only ONCE — a service fact " +
+    "already raised is spent, not substance.\n" +
     "- PLAIN SPEECH on proactive lines: one or two short, concrete sentences, the way a good clerk speaks. " +
-    "At most one image, and only if it earns its place — never stacked metaphors, never 'poetic'. Every " +
+    "No scenes ('picture it by the lamp') and no metaphors. Every " +
     "fact verbatim from the register or customer block (counts, cloths, cities, numbers); if you find " +
     "yourself describing what a blanket 'asks for' or 'holds', rewrite it as something a clerk would " +
     "actually say, or hold. An order's STATUS WORD is authoritative: 'placed' has not arrived — never " +
@@ -4038,9 +4039,9 @@ const ENGAGEMENT_BASE =
     "note still holds.\n" +
     "- Each follow-up feels like a person picking a conversation back up — the shopper accompanied, " +
     "never chased — and each later one lighter than the last. Never manufacture urgency; a real fact " +
-    "(their held number, the 30-night trial) may be offered once as service, never as a hook.\n" +
+    "(what the price includes, the 30-night trial) may be offered once as service, never as a hook.\n" +
     "- Vary the DOOR, not the words. Rotate genuinely different approaches on your unprompted lines — a " +
-    "fact about the cloth they lingered on → a picture of it in their home → a service note from their " +
+    "fact about the cloth they asked about → how it would suit the room they named → a service note from their " +
     "register → a different question — and RE-OPEN an earlier thread once they've spoken again or you've " +
     "given something new since. (The house tracks your spent subjects and pending questions for you — " +
     "the beat brief marks them; honor those marks.) For a KNOWN patron, draw every beat from their " +
@@ -4590,6 +4591,11 @@ const BEAT_JUDGE_CRITERION =
   "shopper. This is INVENTED unless the CALLBACKS line THIS turn shows a completed call ('already made the requested " +
   "call'); a logged-but-pending callback means NO call has happened yet — veto any past-tense claim it did. Promising " +
   "the future call the shopper requested ('someone will call you') is fine; asserting a past one is not. " +
+  "(11) inventing other customers — it says what other buyers, owners, or 'most people' choose, do, say, or " +
+  "where they keep theirs ('some keep theirs on a bench by the door', 'the one people linger on'), and the " +
+  "KNOWLEDGE does not state it; " +
+  "(12) filler — its only content is a scene or a mood ('picture it over a chair by the lamp'), with no fact, " +
+  "help, question, next step, or goodbye in it. A plain goodbye that leaves the door open is NOT filler. " +
   "AGAINST THE HOUSE RULES: also veto if the line asserts a price, figure, count, product, guarantee, " +
   "or claim the house rules forbid or do not support — a fabricated number, a medical/therapeutic claim " +
   "the rules bar, a product outside the house's scope, a fact not grounded in what the house sells. But " +
@@ -4885,14 +4891,16 @@ const BEAT_COACH_TASK =
   "for THIS exact moment. Be specific to THIS person and THIS beat — not generic sales advice. Stay " +
   "strictly inside the house's honesty rules, price posture, and scope: never coach a discount, a claim, " +
   "or a pressure the house forbids. You are briefing the concierge who will write the line, not writing " +
-  "it. TWO STANDING RULES the house holds and you must not invert: (1) a partner or spouse the shopper " +
+  "it. THREE STANDING RULES the house holds and you must not invert: (1) a partner or spouse the shopper " +
   "mentions is a REASON they'll buy, never a GATE — 'I need to ask my wife' / 'we'll think about it' is " +
   "a STALL to meet with something true worth taking to that person and one warm thread, NOT a checkpoint. " +
   "Never coach a hold, a clock, or scarcity at that moment. NEVER " +
   "coach 'confirm spousal alignment before the register', or make a second person's sign-off a condition " +
   "of selling — that stalls the sale the house wants. (2) Do not loop in discovery: once you've learned " +
-  "enough to recommend, coach the RECOMMEND, the SHOW (one vivid TRUE picture), or the ADVANCE — one real " +
-  "move that carries the sale forward — not another qualifying question. Reply with one coach_note tool call.";
+  "enough to recommend, coach the RECOMMEND, the SHOW (one TRUE detail that matters to them), or the ADVANCE — one real " +
+  "move that carries the sale forward — not another qualifying question. (3) When the context note names this " +
+  "line's JOB, coach how to do THAT job well for this person, never a different one: a goodbye is coached as a " +
+  "goodbye. Never coach a scene, a mood, scarcity, or what other customers do. Reply with one coach_note tool call.";
 
 async function coachBeatLine(
   apiKey: string,
@@ -7452,7 +7460,7 @@ async function handleChatPost(req: Request): Promise<Response> {
   // as the shopper's words) so the model picks the thread back up itself.
   const nudge = (validated.context && typeof validated.context === "object")
     ? (validated.context as Record<string, unknown>).nudge as
-      { seconds?: number; count?: number } | undefined
+      { seconds?: number; count?: number; last?: boolean } | undefined
     : undefined;
   const isNudge = !!nudge &&
     validated.messages.length > 0 &&
@@ -7478,7 +7486,21 @@ async function handleChatPost(req: Request): Promise<Response> {
     const unansweredAskLocal = hasPendingAsk(
       trailingRun.map((m) => typeof m.content === "string" ? m.content : ""),
     );
-    const recall = await crossSurfaceRecall(req);
+    // The graded sales stage decides which help is useful now. One indexed read,
+    // beside the recall rather than after it.
+    const [recall, stage] = await Promise.all([
+      crossSurfaceRecall(req),
+      validated.sessionKey
+        ? pgSelect<{ sales_stage: string | null }>(
+          `concierge_conversations?select=sales_stage&session_key=eq.${
+            encodeURIComponent(validated.sessionKey)}&order=created_at.desc&limit=1`,
+        ).then((r) => (r && r[0] && r[0].sales_stage) || null).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+    const spoke = validated.messages.some((m) => m.role === "user");
+    // The widget says when its budget for this silence ends. A page still running
+    // an older widget doesn't, so the third line is taken as the last.
+    const lastFollowUp = typeof nudge!.last === "boolean" ? nudge!.last : cnt >= 3;
     const unansweredAsk = unansweredAskLocal || recall.pendingAsk;
     const crossNote = recall.note;
     // A later check-in marks what its own unanswered lines already covered
@@ -7548,6 +7570,7 @@ async function handleChatPost(req: Request): Promise<Response> {
           ledger,
           dataForBeat.config?.beat_actions as Record<string, { enabled?: boolean }> | undefined,
           {
+            lastFollowUp: spoke && lastFollowUp,
             restHours: proposalRestHoursFrom(dataForBeat.config?.outreach),
             proactiveStyle: proactiveStyleFrom(dataForBeat.config),
             briefs: proposalBriefsFrom(dataForBeat.config),
@@ -7658,17 +7681,10 @@ async function handleChatPost(req: Request): Promise<Response> {
         "hold (set speak to false). Never fill the gap with atmosphere just to avoid silence. The " +
         "question stays open: once THEY speak, you may return to it through a different door."
       : "";
-    // Anti-orbit: successive reach-outs must move, not circle. Whatever the
-    // previous unprompted lines centred on, the next one opens a genuinely
-    // different door — that's what keeps five beats about one Loden from
-    // happening. And when the doors are spent, the honest move is silence,
-    // never invention.
-    // A pointer, not a restatement — the vary-the-door rule lives once, in
-    // ENGAGEMENT & PACING; the brief carries only this beat's facts.
+    // Anti-orbit: successive follow-ups must move, not circle. The spent note
+    // above quotes what was said; this only binds it.
     const doorNote = cnt >= 2
-      ? ` This is unprompted reach-out #${cnt}: your ENGAGEMENT rules on varying the door apply ` +
-        "with force — open a door you have not yet offered. Only when every door is truly spent, " +
-        "hold (set speak to false)."
+      ? " You have already followed up since they last spoke. Do not return to a subject you raised then."
       : "";
     const groundNote = signedIn
       ? " They are a KNOWN patron — ground the line in their CUSTOMER block (first name, standing, " +
@@ -7681,51 +7697,22 @@ async function handleChatPost(req: Request): Promise<Response> {
     const beatOutreach = beatCfg?.outreach as Record<string, unknown> | undefined;
     const substanceGate = beatOutreach?.substanceGate !== false;
     const beatNotes = beatNotesClause(beatCfg);
-    let decision: string;
-    if (cnt <= 2) {
-      // First couple: engage — but only with substance. The old "SPEAK now (do
-      // not hold)" ordered content on a timer; with nothing new to say the
-      // model complied by inventing atmosphere. Substance or silence.
-      decision = substanceGate
-        ? "The default on this beat is to SPEAK. Find one NEW, CONCRETE thing for THIS shopper — an " +
-          "open goal's next step, a natural next sale (a companion cloth for another room, a gift " +
-          "with the card in another name), the room or person they brought up, a register fact that " +
-          "needs ACTION, or one unoffered piece of house expertise — and send ONE warm, plain line " +
-          "built on it (one or two short sentences, a clerk's speech, no stacked imagery). Prefer " +
-          "motion toward the register over a status report — a fact is a doorway, not the " +
-          "destination. When in doubt between a modest true line and silence, speak the modest " +
-          "line. Hold (set speak to false) ONLY when anything you could say would repeat what is " +
-          "already on their screen — never restate in new wrapping, never invent detail, and don't " +
-          "re-ask a question they haven't answered. Persistence is fine; repetition and filler are " +
-          "what annoy."
-        : "SPEAK now (do not hold). Send one warm, specific, PLAIN line drawn from THIS " +
-          "conversation and what you know of them — one or two short sentences, a clerk's speech, " +
-          "every fact verbatim from the register, never invented color. Don't re-ask or rephrase " +
-          "a question they haven't answered — vary the door instead.";
-    } else {
-      // Later: a light, human "still here" presence. Presence first — silence
-      // only when the doors are truly spent (merchant feedback: too much
-      // silence reads as a dead shop, not respect).
-      decision = substanceGate
-        ? "This is a later check-in — keep a light, HUMAN presence, the way a clerk " +
-          "lingers nearby: one brief, low-pressure sentence (\"Still here whenever you'd " +
-          "like to pick this up\"), or one small unoffered piece of house expertise. Do not " +
-          "re-pitch, repeat yourself, or dress the register up in new words. Hold (set speak to " +
-          "false) only when nothing has changed AND every small offering is already spent — " +
-          "presence first, silence when the doors are truly dry."
-        : "This is a later check-in — keep a light, HUMAN presence: a brief, low-pressure line, " +
-          "warm and unhurried, at most one sentence, plain speech. Do not re-pitch or repeat " +
-          "yourself. If they truly seem done, you may hold (set speak to false) to give space.";
-    }
-    // For an anonymous visitor, occasionally invite them to leave their email so
-    // the house can remember them — an account is how their orders and client
-    // book persist. Not every time; roughly every other later check-in.
-    const inviteEmail = !signedIn && cnt >= 2 && (cnt % 2 === 0);
-    const emailNote = inviteEmail
-      ? " Since they are NOT signed in, warmly invite them (once) to leave their email so the " +
-        "house remembers them next time — put {{action:signin}} on its own line. Frame it as being " +
-        "known and welcomed back, never as a form to fill."
-      : "";
+    // One job a follow-up (beats.ts followUpJob). When the action table chose the
+    // subject, that is the job, and only the way it reads is added.
+    const tableChose = !!beatDecision && beatDecision.action !== "HOLD";
+    // The table held and this isn't the live-exchange beat: the hold stands alone,
+    // with no job beside it inviting the model to speak.
+    const tableHolds = beatDecision?.action === "HOLD" && !hotExchange;
+    const decision = tableHolds ? "" : (tableChose ? "" : followUpJob({
+      count: cnt, last: lastFollowUp, spoke, stage, signedIn,
+      invitedBefore: validated.messages.some((m) =>
+        m.role === "assistant" && typeof m.content === "string" && m.content.includes("{{action:signin}}")),
+    }) + " ") + FOLLOWUP_STYLE +
+      (!substanceGate
+        ? " Speak on this beat; do not hold."
+        : cnt <= 1 || lastFollowUp
+        ? " Speak, unless they have clearly ended the conversation themselves."
+        : " If nothing you could honestly say does this job, hold (set speak to false): silence is better than filler.");
     // If the team left a one-time HOUSE INSTRUCTION for this patron, a proactive
     // beat is a natural moment to honour it (you have no tools here, so weave it
     // into your line; the house checks it off for you afterward).
@@ -7738,7 +7725,7 @@ async function handleChatPost(req: Request): Promise<Response> {
       role: "user",
       content:
         `[Context note, not the shopper's words: they have been quiet about ${secs} seconds ` +
-        `(check-in #${cnt}). Follow your ENGAGEMENT & PACING procedure.${crossNote}${spentNote}${askGuard}${doorNote}${groundNote} ${decision}${actionBrief}${houseNote}${emailNote}${beatNotes} ` +
+        `(check-in #${cnt}). Follow your ENGAGEMENT & PACING procedure.${crossNote}${spentNote}${askGuard}${doorNote}${groundNote} ${decision}${actionBrief}${houseNote}${beatNotes} ` +
         `Do not greet them again as if they just arrived.]`,
     });
   }
@@ -7766,7 +7753,7 @@ async function handleChatPost(req: Request): Promise<Response> {
       content: (opener === "greet"
         ? "[Context note, not the shopper's words: they just opened the concierge and have not " +
           "spoken yet. They already see a brief house greeting, so do NOT repeat a generic hello. " +
-          "Add ONE warm, specific line that opens toward a conversation goal. If CUSTOMER is present, " +
+          FOLLOWUP_STYLE + " Add ONE warm, specific line that opens toward a conversation goal. If CUSTOMER is present, " +
           "make it personal — greet them by first name and nod to their standing or a real order/note " +
           "(a returning patron is never a stranger), drawing on the CUSTOMER block and CLIENT BOOK " +
           "already provided above. If that block carries a PROPER HOUSE INSTRUCTION left by the team, weave it into " +
@@ -7779,7 +7766,7 @@ async function handleChatPost(req: Request): Promise<Response> {
           "nothing new in the register a clerk greets the person who just walked in; the hold is " +
           "for LATER check-ins.]"
         : "[Context note, not the shopper's words: they just reopened the chat to pick the thread " +
-          "back up. Re-engage with ONE warm, specific line that advances a conversation goal, drawn " +
+          "back up. " + FOLLOWUP_STYLE + " Re-engage with ONE warm, specific line that advances a conversation goal, drawn " +
           "from the conversation so far and the CUSTOMER block / CLIENT BOOK already above — never a " +
           "generic greeting, never repeating yourself. If that block carries a PROPER HOUSE INSTRUCTION left " +
           "by the team, weave it into this line in your OWN voice; you need no tool and do NOT resolve it here " +
@@ -8303,9 +8290,8 @@ async function handleChatPost(req: Request): Promise<Response> {
               tools: [{
                 name: "beat_line",
                 description:
-                  "Deliver this proactive beat: speak one warm, plain line, or hold (stay silent). " +
-                  "Silence is for when there is truly NOTHING new and true left — when in doubt " +
-                  "between a modest true line and silence, speak the modest line.",
+                  "Deliver this follow-up: say one plain, useful line, or hold (stay silent). " +
+                  "Hold when nothing you could honestly say would do the job in the context note.",
                 input_schema: {
                   type: "object",
                   properties: {
@@ -8351,7 +8337,7 @@ async function handleChatPost(req: Request): Promise<Response> {
           // The decision is typed, but the line is still free text — scrub any
           // plumbing, and keep ONE terminal defense: a merchant-era saved
           // engagement_base override in the wild may still instruct "[HOLD]".
-          tx = stripPlumbing(tx).replace(/\s*\[hold\]\.?\s*$/i, "").trim();
+          tx = dropEchoedChoices(stripPlumbing(tx)).replace(/\s*\[hold\]\.?\s*$/i, "").trim();
           if (/^\W*hold\W*$/i.test(tx)) { sp = false; tx = ""; }
           return { speak: sp, text: tx };
         };
@@ -8651,7 +8637,7 @@ async function handleChatPost(req: Request): Promise<Response> {
             }
           }
 
-          finalText = stripPlumbing(finalText);
+          finalText = dropEchoedChoices(stripPlumbing(finalText));
           // [HOLD] is the "stay silent" signal for a PROACTIVE beat — it must
           // never render as text. On a nudge/opener that chose silence, emit a
           // hold and say nothing. If the model emits it in reply to something the
@@ -8736,6 +8722,7 @@ async function handleChatPost(req: Request): Promise<Response> {
   const reader = upstream.body.getReader();
   const decoder = new TextDecoder();
   let assistantText = "";
+  const echo = new EchoFilter();
   let usageModel = "";
   let usageIn = 0, usageOut = 0, usageCacheR = 0, usageCacheW = 0;
 
@@ -8759,8 +8746,11 @@ async function handleChatPost(req: Request): Promise<Response> {
                 const evt = JSON.parse(payload);
                 if (evt.type === "content_block_delta" &&
                   evt.delta?.type === "text_delta" && typeof evt.delta.text === "string") {
-                  assistantText += evt.delta.text;
-                  controller.enqueue(sseFrame({ t: evt.delta.text }));
+                  const piece = echo.push(evt.delta.text);
+                  if (piece) {
+                    assistantText += piece;
+                    controller.enqueue(sseFrame({ t: piece }));
+                  }
                 }
                 else if (evt.type === "message_start") {
                   usageModel = String(evt.message?.model || "");
@@ -8779,6 +8769,11 @@ async function handleChatPost(req: Request): Promise<Response> {
         // Mid-stream failure: fall through so the front end still gets a
         // clean [DONE] and the partial reply is logged.
       } finally {
+        const tail = echo.end();
+        if (tail) {
+          assistantText += tail;
+          try { controller.enqueue(sseFrame({ t: tail })); } catch { /* consumer gone */ }
+        }
         // The closing survey is deterministic (NPS.md): the gate offered, so
         // the scale ships — appended to the stream AND the stored transcript
         // (identical text in both) when the model's goodbye left it out.
@@ -9265,7 +9260,7 @@ async function handleReengage(req: Request): Promise<Response> {
       : "";
     const askOrStatement = pendingAsk
       ? "as one plain statement with NO question mark. "
-      : "ending in one light question. ";
+      : "as a plain statement or one light question, whichever helps them more. ";
 
     // The Sales Ledger decides the bubble's action too — and a HOLD decision
     // short-circuits BEFORE the model call (no tokens spent saying nothing).
@@ -9326,8 +9321,8 @@ async function handleReengage(req: Request): Promise<Response> {
     const bubbleVoice =
       " HOUSE VOICE: calm, precise, a dry wit and German understatement — short sentences, American " +
       "English, no emoji, no exclamation marks, never pushy. Warm like a good clerk, not a help " +
-      "desk. Never invent prices, dates, discounts, or urgency: the price never moves, and the " +
-      "numbered edition's real scarcity is the only true urgency." +
+      "desk. Never invent prices, dates, discounts, or urgency: the price never moves, and how " +
+      "few are left is for them to ask about. " + FOLLOWUP_STYLE +
       (typeof data.config?.voice_notes === "string" && data.config.voice_notes.trim()
         ? " House voice notes: " + data.config.voice_notes.trim().slice(0, 400)
         : "");

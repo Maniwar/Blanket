@@ -15,6 +15,9 @@ import {
   normalizeQuestionKey,
   starterFeedsGap,
   chooseBeatAction,
+  dropEchoedChoices,
+  EchoFilter,
+  followUpJob,
   decodeEntities,
   extractPageChunks,
   adaptRequestForModel,
@@ -162,7 +165,7 @@ Deno.test("GRACEFUL_CLOSE: a dry conversation earns one warm goodbye above HOLD"
   const d = chooseBeatAction(l, undefined, { nowMs: NOW });
   assertEq(d.action, "GRACEFUL_CLOSE", "3 consecutive holds → close, not another silence");
   assert(d.detail.includes("door stays open"), "the goodbye leaves the door open");
-  assert(!d.detail.includes("selling") || d.detail.includes("No ask, no selling"), "no ask, no selling");
+  assert(d.detail.includes("No question, no new fact, no selling"), "no ask, no selling");
 });
 
 Deno.test("GRACEFUL_CLOSE waits for a real dry spell and never repeats same-day", () => {
@@ -1238,4 +1241,62 @@ Deno.test("spentDoorsNote names the site's products from the list it is given", 
   const note = spentDoorsNote(["The Loden suits a north room."], CLOTHS);
   assert(note.includes("Named in those lines: Loden."), "named from the list");
   assert(!spentDoorsNote(["The Loden suits a north room."]).includes("Named in those lines"), "no list, no names");
+});
+
+// ── One question a reply (EchoFilter) ───────────────────────────────────────
+Deno.test("choices spelled out after a question are dropped, whatever the chunking", () => {
+  const cases: [string, string][] = [
+    ["Where does she spend her evenings? A chair by the window, a sofa, a bed? That will tell me which suits. {{reply:Her chair}}",
+      "Where does she spend her evenings? That will tell me which suits. {{reply:Her chair}}"],
+    ["Which room? The study, or the bedroom?\n\n{{reply:The study}} {{reply:The bedroom}}",
+      "Which room?\n\n{{reply:The study}} {{reply:The bedroom}}"],
+    ["Where does it live? Her armchair, or somewhere else?", "Where does it live?"],
+    // a real second question is the prompt's business, not this filter's
+    ["Where does she sit? And does she run warm or cold?", "Where does she sit? And does she run warm or cold?"],
+    ["Is it for a bed, or a chair? Either suits it.", "Is it for a bed, or a chair? Either suits it."],
+    ["Which room? It weighs 3.1 lb, and it is wool. Ready?", "Which room? It weighs 3.1 lb, and it is wool. Ready?"],
+    ["Shall I open it? {{action:commission}}", "Shall I open it? {{action:commission}}"],
+    ["No question here.", "No question here."],
+    ["Trailing?", "Trailing?"],
+  ];
+  for (const [input, want] of cases) {
+    assertEq(dropEchoedChoices(input), want, "whole: " + input);
+    for (const size of [1, 2, 5, 17]) {
+      const f = new EchoFilter();
+      let out = "";
+      for (let k = 0; k < input.length; k += size) out += f.push(input.slice(k, k + size));
+      assertEq(out + f.end(), want, `chunks of ${size}: ${input}`);
+    }
+  }
+});
+
+// ── Follow-ups: one job each ────────────────────────────────────────────────
+const moment = (over = {}) => ({ count: 1, last: false, spoke: true, stage: null, signedIn: false, invitedBefore: false, ...over });
+
+Deno.test("each follow-up gets the job its moment calls for", () => {
+  assert(followUpJob(moment()).includes("PICK UP THEIR THREAD"), "first");
+  assert(followUpJob(moment({ count: 2 })).includes("HELP THEM CHOOSE"), "second, stage unknown");
+  assert(followUpJob(moment({ count: 2, stage: "evaluating" })).includes("CLEAR THE LIKELY DOUBT"), "second, weighing it");
+  assert(followUpJob(moment({ count: 2, stage: "ready" })).includes("MAKE IT EASY"), "second, ready");
+  assert(followUpJob(moment({ count: 2, stage: "won" })).includes("LOOK AFTER THEM"), "already ordered is not sold to");
+  assert(followUpJob(moment({ count: 3, last: true, stage: "ready" })).includes("LEAVE WELL"), "the last is a goodbye at every stage");
+  assert(followUpJob(moment({ last: true, spoke: false })).includes("BE USEFUL"), "no goodbye to someone who never spoke");
+});
+
+Deno.test("the sign-in invitation comes once, only with the goodbye, only to a guest who spoke", () => {
+  const invites = (m = {}) => followUpJob(moment(m)).includes("{{action:signin}}");
+  assert(invites({ count: 3, last: true }), "guest, last line");
+  for (const m of [{}, { count: 2 }, { count: 2, stage: "ready" }, { last: true, signedIn: true },
+    { last: true, invitedBefore: true }, { last: true, spoke: false }]) {
+    assert(!invites(m), "no invitation: " + JSON.stringify(m));
+  }
+});
+
+Deno.test("the last follow-up to a known patron is a goodbye, not a proposal", () => {
+  const open = ledger({ totalOrders: 1, goalUnmetSlug: "discover", goalUnmetLabel: "x" });
+  assertEq(chooseBeatAction(open, undefined, { nowMs: NOW, lastFollowUp: true }).action, "GRACEFUL_CLOSE", "closes");
+  assert(chooseBeatAction(open, undefined, { nowMs: NOW }).action !== "GRACEFUL_CLOSE", "control: earlier lines still work the table");
+  assertEq(
+    chooseBeatAction(ledger({ ...open, spentActions: ["GRACEFUL_CLOSE"] }), undefined, { nowMs: NOW, lastFollowUp: true }).action,
+    "HOLD", "one goodbye a day, then silence");
 });

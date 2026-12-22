@@ -103,7 +103,7 @@ async function main() {
       "observed live in an earlier harness run: the ladder paused exactly at this cap when acknowledgements stopped");
   }
   {
-    const exp = typeof o.nudgeCap === "number" ? o.nudgeCap : (6 + (dial - 3));
+    const exp = typeof o.nudgeCap === "number" ? o.nudgeCap : Math.max(1, 3 + (dial - 3));
     row("Follow-ups per conversation (cap)", exp, st.nudgeCap, st.nudgeCap === exp, "effective",
       "a full " + exp + "-rung watch would span minutes of CI per rung at production pacing; " +
       "the observed rung rows below prove the ladder executes, this row proves the budget it obeys");
@@ -145,7 +145,7 @@ async function main() {
   // afterwards reads the widget's own arm arithmetic to verify the NEXT rung
   // was armed with the configured nudge2 value.
   {
-    const expected = Math.round(num(o.nudge1Ms, 8000) * mult);
+    const expected = Math.round(num(o.nudge1Ms, 20000) * mult);
     try {
       // Let the opener finish first so the typed turn doesn't race it.
       await page.waitForFunction(
@@ -179,7 +179,7 @@ async function main() {
       // ladder checks on WHICHEVER rung the watch catches — rung 1 can fire
       // inside the detection blind window, so insisting on "#1" mislabels a
       // perfectly configured ladder.
-      const LADDER_DEFAULTS = [8000, 30000, 90000, 180000, 300000];
+      const LADDER_DEFAULTS = [20000, 75000, 180000, 300000, 300000];
       const rungCfg = (n) => {
         const key = ["nudge1Ms", "nudge2Ms", "nudge3Ms", "nudge4Ms", "nudge5Ms"][Math.min(n, 5) - 1];
         return num(o[key], LADDER_DEFAULTS[Math.min(n, 5) - 1]);

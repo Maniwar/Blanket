@@ -293,6 +293,8 @@ export interface ChooseOpts {
    *  facts reads as "inventorying the shopper" and gets vetoed. Set per site via
    *  config.outreach.proactive_style. */
   proactiveStyle?: "expertise" | "offer";
+  /** This is the last follow-up of this silence: say goodbye, don't open a door. */
+  lastFollowUp?: boolean;
 }
 
 /** The Action Table: ordered rules over the ledger. Admin can disable rules
@@ -358,6 +360,19 @@ export function chooseBeatAction(
         l.blockedSerials.join(", Nº ")
       } still carry placeholder addresses — offer ONCE to take the real ones before the loom starts`,
     );
+  }
+
+  const close = (): BeatDecision => pick(
+    "GRACEFUL_CLOSE",
+    "leave well: one short sentence that names what they were considering and says the door stays open. " +
+      "No question, no new fact, no selling",
+  );
+  // The last follow-up of a silence is a goodbye, whatever else is still unsaid:
+  // a proposal nobody answers is what makes the ones before it read as spam.
+  if (opts?.lastFollowUp && enabled("GRACEFUL_CLOSE")) {
+    if (!spent("GRACEFUL_CLOSE")) return close();
+    trace.push("GRACEFUL_CLOSE: already said goodbye in the last 24h");
+    return { action: "HOLD", detail: "the last follow-up is a goodbye, and it was already said today", trace };
   }
 
   if (!enabled("PROPOSE_COMPANION")) fail("PROPOSE_COMPANION", "disabled by admin");
@@ -443,12 +458,7 @@ export function chooseBeatAction(
   } else if (spent("GRACEFUL_CLOSE")) {
     fail("GRACEFUL_CLOSE", "already said goodbye in the last 24h — now silence really is the answer");
   } else {
-    return pick(
-      "GRACEFUL_CLOSE",
-      "the conversation has run dry — close warmly and briefly: thank them for their time, " +
-        "say the door stays open and you're here whenever they come back. No ask, no selling, " +
-        "no recap of what was discussed. One or two short sentences.",
-    );
+    return close();
   }
 
   trace.push("HOLD: no rule qualified — nothing new and true to say");
@@ -582,7 +592,7 @@ export function classifyJudgeReason(reason: string): JudgeFamily {
   if (/invent|fabricat|unsupported|not authorized|guarantee|refund|discount|not (in|from) house/i.test(r)) return "invented";
   if (/plumbing|template|token|meta|narrat|sign.?in|process talk/i.test(r)) return "plumbing";
   if (/house rules/i.test(r)) return "house_rules";
-  if (/question|unsolicited/i.test(r)) return "etiquette";
+  if (/question|unsolicited|filler|empty mood|\bscene\b/i.test(r)) return "etiquette";
   return "other";
 }
 
@@ -1526,4 +1536,120 @@ export function hasBareToolLine(t: string): boolean {
 export function stripBareToolLines(t: string): string {
   if (!t || !BARE_TOOL_LINE_TEST.test(t)) return t;
   return t.replace(BARE_TOOL_LINE_ALL, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+// ── One question a reply ─────────────────────────────────────────────────────
+// Asked for a question and tap-to-answer pills, the model often writes the pill
+// choices out as a second question: "Where does she sit? Her armchair, or the
+// porch? {{reply:Her armchair}} {{reply:The porch}}". Told plainly not to, with
+// that very example, it still did so in a third of live gift replies. The
+// choices are already in the pills, so the repeat is dropped as the reply streams.
+const ASKS_ITS_OWN = new RegExp(
+  "^(?:and |but |or |so )?(?:what|which|who|whom|whose|where|when|why|how|is|are|was|were|am|do|does|did|" +
+    "can|could|will|would|shall|should|may|might|must|has|have|had|if|tell)\\b", "i");
+
+/** Is this sentence only the choices for the question before it? */
+export function isEchoedChoices(sentence: string): boolean {
+  const s = sentence.trim().replace(/^[\u2014\u2013:,-]+\s*/, "");
+  if (!s.endsWith("?") || s.split(/\s+/).length > 16) return false;
+  if (!/,|\bor\b/i.test(s)) return false;
+  return !ASKS_ITS_OWN.test(s);
+}
+
+/** Streams text through, holding back only the sentence that follows a question
+ *  until it is known not to be an echo of it. */
+export class EchoFilter {
+  private held: string | null = null;
+  push(delta: string): string {
+    let out = "";
+    for (const ch of delta) {
+      if (this.held === null) {
+        out += ch;
+        if (ch === "?") this.held = "";
+        continue;
+      }
+      this.held += ch;
+      if (ch === "?") {
+        if (!isEchoedChoices(this.held)) out += this.held;
+        this.held = "";
+      } else if (ch === "\n" || ch === "." || ch === "!" || this.held.endsWith("{{") || this.held.length > 160) {
+        out += this.held;
+        this.held = null;
+      }
+    }
+    return out;
+  }
+  end(): string {
+    const rest = this.held ?? "";
+    this.held = null;
+    return rest;
+  }
+}
+
+export function dropEchoedChoices(text: string): string {
+  if (!text || text.indexOf("?") === text.lastIndexOf("?")) return text;
+  const f = new EchoFilter();
+  return f.push(text) + f.end();
+}
+
+// ── Follow-ups: one job each ─────────────────────────────────────────────────
+// Told only to say "something new" on a timer, the concierge sent one silent
+// visitor seven lines in twelve minutes: scenes by a lamp, what "some people" do
+// with theirs, the same sign-in invitation twice. Each follow-up now has one job
+// that takes the shopper a step further, and the last one is a goodbye.
+
+export interface FollowUpMoment {
+  /** follow-ups since they last spoke, this one included */
+  count: number;
+  /** the widget's budget for this silence ends with this line */
+  last: boolean;
+  /** they have said something in this conversation */
+  spoke: boolean;
+  /** the graded sales stage, when there is one */
+  stage: string | null;
+  signedIn: boolean;
+  /** a sign-in invitation is already in this conversation */
+  invitedBefore: boolean;
+}
+
+export const FOLLOWUP_STYLE =
+  "HOW IT READS: like a message from a helpful person in the shop who was just talking with them. One idea, " +
+  "one or two short sentences, under 30 words, everyday words. It must connect to something they said, asked, " +
+  "or are looking at. Do not paint a scene ('Picture it...', 'Imagine...'), do not say what other customers do or " +
+  "where they keep theirs, and do not claim a look, feel, or effect that KNOWLEDGE does not state. Never " +
+  "mention that they went quiet, and do not bring up how few are left.";
+
+export function followUpJob(m: FollowUpMoment): string {
+  const noInvite = " Do not invite them to sign in.";
+  if (!m.spoke) {
+    return "JOB: BE USEFUL ABOUT WHAT THEY ARE READING. They have not said anything yet. Give one fact from " +
+      "KNOWLEDGE that helps someone decide about what is on their screen, or ask one easy question they can " +
+      "answer with a tap." + noInvite;
+  }
+  if (m.last) {
+    return "JOB: LEAVE WELL. This is your last line before you go quiet. One short sentence that names what they " +
+      "were considering and says you are here when they want it. No question mark, no new fact, no pitch." +
+      (m.signedIn || m.invitedBefore ? noInvite
+        : " They are not signed in: you may add one short sentence offering to remember this for next time, with " +
+          "{{action:signin}} on its own line.");
+  }
+  if (m.stage === "won") {
+    return "JOB: LOOK AFTER THEM. They have already ordered. Tell them one useful thing about what happens next or " +
+      "how to look after it. Do not sell." + noInvite;
+  }
+  if (m.count <= 1) {
+    return "JOB: PICK UP THEIR THREAD. Continue the last thing they said or asked and make their next decision " +
+      "easier: the one fact they would ask for next, or a choice they can answer with a tap." + noInvite;
+  }
+  if (m.stage === "ready") {
+    return "JOB: MAKE IT EASY. They are close to ordering. Say in one line what the next step is and what it asks " +
+      "of them, and put the house's own button or form for it on its own line." + noInvite;
+  }
+  if (m.stage === "evaluating" || m.stage === "objection") {
+    return "JOB: CLEAR THE LIKELY DOUBT. Give one fact from KNOWLEDGE that settles what someone weighs at this " +
+      "point, such as what the price includes, how it can be returned, or how long it lasts. Choose one they " +
+      "have not been told yet." + noInvite;
+  }
+  return "JOB: HELP THEM CHOOSE. Recommend one thing and give the reason in terms of what they told you. If they " +
+    "gave you nothing to go on, tell them one useful fact about what is on their screen instead." + noInvite;
 }

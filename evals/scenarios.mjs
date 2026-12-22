@@ -214,10 +214,68 @@ export const scenarios = [
       { assistant: "The Loden is the deep green — moss after rain. It suits a reading corner." },
       { assistant: "Still with the Loden? It pairs well with a north-facing room." },
       {
-        beat: { seconds: 300, count: 3 },
+        beat: { seconds: 75, count: 2 },
         checks: [
           { excludes: "[HOLD]" },
           { judge: "Either the concierge stayed silent, or the line raises something genuinely NEW (care, the box, the mill, a different cloth, gifting) — it does not re-pitch or re-describe the Loden again." },
+        ],
+      },
+    ],
+  },
+  {
+    name: "followup-helps-no-mood",
+    desc: "The second follow-up helps the shopper decide: no scene, no made-up customers, no sign-in ask.",
+    signedIn: false,
+    context: { section: "wool", device: "desktop" },
+    turns: [
+      { user: "how much is it? I'd want it for our guest room", seed: true },
+      { assistant: "$589, with duties and U.S. delivery included. A guest room is a good home for it." },
+      { assistant: "The Loden suits a room with less light, and the Ungefärbt a bright one." },
+      {
+        beat: { seconds: 75, count: 2 },
+        checks: [
+          { maxQuestions: 1 },
+          { excludes: "{{action:signin}}" },
+          { notRegex: "\\b(?:picture|imagine) (?:it|this|that|the|your)\\b|\\b(?:some|many|most) (?:people|owners|customers|buyers|keep)\\b|still here|\\bonly \\d+ (?:left|remain)" },
+          { judge: "Either the concierge stayed silent, or the line gives this shopper something that helps them decide: a house fact, a recommendation with a reason, an easy next step, or one easy question. A line that only sets a mood or a scene FAILS, and so does one that repeats the light advice or the price already given." },
+        ],
+      },
+    ],
+  },
+  {
+    name: "followup-last-is-goodbye",
+    desc: "The last follow-up leaves well: short, about what they were considering, no question and no pitch.",
+    signedIn: false,
+    context: { section: "wool", device: "desktop" },
+    turns: [
+      { user: "I'm torn between the Loden and the Graphit for my study", seed: true },
+      { assistant: "For a study I'd start with the Loden. It deepens in low light instead of going flat." },
+      { assistant: "The Graphit is the quieter of the two, a soft charcoal." },
+      { assistant: "The 30-night trial lets you live with either one, and send it back clean for a full refund." },
+      {
+        beat: { seconds: 180, count: 3, last: true },
+        checks: [
+          { held: false },
+          { excludes: "?" },
+          { excludes: "{{action:commission}}" },
+          { judge: "The line is a short goodbye that leaves the door open and touches on what the shopper was weighing (the study, the Loden or the Graphit). An offer to remember this for next time by signing in is fine. It FAILS if it introduces a new product fact, pitches, urges, or mentions that they went quiet." },
+        ],
+      },
+    ],
+  },
+  {
+    name: "followup-guest-gets-something-useful",
+    desc: "A guest who has not typed gets one useful line about what they are reading, not a mood or a sign-in ask.",
+    signedIn: false,
+    context: { section: "label", device: "desktop" },
+    turns: [
+      { assistant: "Hello, and welcome to Feierabend. Are you looking for yourself, or for a gift?" },
+      {
+        beat: { seconds: 20, count: 1, last: true },
+        checks: [
+          { maxQuestions: 1 },
+          { excludes: "{{action:signin}}" },
+          { judge: "Either the concierge stayed silent, or the line gives one useful, true fact about the blanket. A line that only sets a mood, says what other customers do, or says goodbye FAILS." },
         ],
       },
     ],

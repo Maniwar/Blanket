@@ -63,7 +63,7 @@
 <text x="869.3333333333334" y="509" font-size="10.2" class="m" text-anchor="start" >A judge outage costs quality review,</text>
 <text x="869.3333333333334" y="524" font-size="10.2" class="m" text-anchor="start" >never availability. “When uncertain,</text>
 <text x="869.3333333333334" y="539" font-size="10.2" class="m" text-anchor="start" >pass it.”</text>
-<text x="40" y="576" font-size="12.5" class="t cap" text-anchor="start" font-weight="700" >The criterion — two parts: six UNIVERSAL defects (code) + the house’s own rules (injected per call)</text>
+<text x="40" y="576" font-size="12.5" class="t cap" text-anchor="start" font-weight="700" >The criterion — two parts: twelve UNIVERSAL defects (code) + the house’s own rules (injected per call)</text>
 <rect x="40" y="590" width="1160" height="46" rx="9" fill="#eef4fb" stroke="#c3d6ea" stroke-width="1" />
 <text x="58" y="609" font-size="10.6" class="t" text-anchor="start" font-weight="700" >GROUNDED PER HOUSE — houseHonestyRules(config) appends the effective constitution’s HONESTY &amp; SCOPE (voice_base else BRAND_SYSTEM) as authoritative</text>
 <text x="58" y="625" font-size="10" class="m" text-anchor="start" >“house rules”: the judge reads THIS house’s price posture · claim boundaries · scope — never the selling dial. So a harder/softer sell can’t move the gate; only the house’s truth does.</text>

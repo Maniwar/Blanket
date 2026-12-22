@@ -99,7 +99,7 @@ hard to sell; scales the prompt guidance and the client nudge/outreach budget),
 
 *Engagement pacing* lives under the `outreach` key (object), all admin-editable
 in Tuning → Engagement (laid out as the visitor's journey): the in-chat follow-up ladder `nudge1Ms`–`nudge5Ms`
-(the fifth repeats), `nudgeCap` (max in-chat follow-ups), `unackedCap` (pause
+(the fifth repeats), `nudgeCap` (follow-ups to one silence, the last a goodbye; default 3 ± the dial), `unackedCap` (pause
 after N unacknowledged reach-outs), `holdBudget` (consecutive silent holds
 before resting), opener delays `openerSignedMs`/`openerAnonMs`/
 `openerReengageMs` (anon default 3s — panel-open is the visit's

@@ -142,7 +142,7 @@ async function runScenario(sc, agg) {
       // exactly what the widget's scale pill sends). Merged over the scenario's.
       if (turn.ctx && typeof turn.ctx === 'object') context = { ...context, ...turn.ctx };
       if (turn.beat) {
-        context = { ...context, nudge: { seconds: turn.beat.seconds ?? 40, count: turn.beat.count ?? 1, ...(turn.beat.signedIn ? { signedIn: true } : {}) } };
+        context = { ...context, nudge: { seconds: turn.beat.seconds ?? 40, count: turn.beat.count ?? 1, last: turn.beat.last === true, ...(turn.beat.signedIn ? { signedIn: true } : {}) } };
       } else if (turn.opener) {
         context = { ...context, opener: turn.opener };
       } else {

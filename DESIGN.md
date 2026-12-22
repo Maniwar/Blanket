@@ -70,7 +70,7 @@ Grouped by role. Each notes, in *italics*, the feature that serves it.
   *(`?hold=1` reserves a number for the visit.)*
 - **As a guest who's warming up**, I want to be invited — gently, occasionally —
   to leave my email so I'm remembered next time, so that signing in feels like a
-  courtesy, not a gate. *(Periodic email invite in later check-ins.)*
+  courtesy, not a gate. *(One email invite, with the last follow-up of a silence.)*
 - **As a guest offered the sign-in key, I want the invitation to behave like a
   line in the conversation — offered once, answered once — so that signing in
   stays a courtesy I take up when ready, never a pursuit that follows me down
@@ -1894,9 +1894,9 @@ A luxury associate lingers nearby without hovering. Encoding that:
 - **Openers** — on opening the panel, the concierge speaks first, contextually:
   a returning patron is greeted by name; a fresh visitor gets a warm line drawn
   from what they're browsing.
-- **Nudges** — if they fall quiet, it circles back with substance a couple of
-  times, then settles into light "still here whenever you'd like" check-ins at
-  growing intervals.
+- **Nudges** — if they fall quiet, it follows up at most three times with growing
+  gaps, and each line has one job: pick up their thread, help with the next
+  decision, then a short goodbye. After that it stays quiet until they write.
 - **Presence as a read-receipt proxy** — there's no true per-message read receipt
   in a browser, and tab-visibility is a poor proxy (a minimized panel still shows
   bubbles). Instead, each proactive line is "unacknowledged" until the visitor

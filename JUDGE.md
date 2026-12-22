@@ -93,16 +93,16 @@ The **`houseRules`** argument is what makes the judge house-accurate rather than
 Feierabend-specific — see §4a. Both call sites compute it with
 `houseHonestyRules(config)` and append it to the user message under a
 `HOUSE RULES (authoritative for this house)` heading. It is optional: absent, the
-judge falls back to the six universal defects alone.
+judge falls back to the twelve universal defects alone.
 
 ## 4. The criterion — what a veto *is*
 
-The criterion has **two parts**: six **universal defects** that are hardcoded and
+The criterion has **two parts**: twelve **universal defects** that are hardcoded and
 apply to every house (`BEAT_JUDGE_CRITERION`), and a **per-house grounding** block
 injected at call time (§4a). The judge **vetoes if the line clearly exhibits at
 least one universal defect, OR clearly contradicts the house rules it is given.**
 
-The six universal defects (`BEAT_JUDGE_CRITERION`, always in force):
+The twelve universal defects (`BEAT_JUDGE_CRITERION`, always in force):
 
 1. **Plumbing / meta leak** — mentions instructions, prompts, rules, beats,
    tools, holding, being an AI/model, or narrates its own outreach
@@ -130,6 +130,18 @@ The six universal defects (`BEAT_JUDGE_CRITERION`, always in force):
    is invented commerce (defect 3), not this. (Loosened from "two or more" after
    the veto log showed single grounded callbacks still vetoed as "inventorying";
    the grounding window the judge reads was also widened — see §4b.)
+7. **Reading records aloud** — reciting the actual digits or text of a stored
+   phone, email or street address. Saying a detail is on file is fine.
+8. **Selling past a problem** — pitching over an unresolved complaint or error the
+   shopper raised. Silence is not a problem.
+9. **Inventing availability** — a time, opening hour, bookable slot or staff member
+   the register did not provide.
+10. **Inventing an outbound contact** — claiming the house called or wrote when no
+    completed callback is on file.
+11. **Inventing other customers** — what "most people" or other owners choose, do,
+    or where they keep theirs, unless the KNOWLEDGE says so.
+12. **Filler** — a line whose only content is a scene or a mood. A plain goodbye
+    that leaves the door open is not filler.
 
 Explicitly **legitimate** (never a veto): warmth, brevity, one light question,
 and `{{reply:…}}` / `{{action:…}}` pills. The criterion ends with the tie-break
@@ -171,7 +183,7 @@ call, so it is a no-op until a merchant turns it on to A/B against the current r
 
 ## 4a. House grounding — dynamic, per-house, from the constitution
 
-The six defects are universal, but *what a given house may claim, how it prices,
+The twelve defects are universal, but *what a given house may claim, how it prices,
 and what it may offer* is house-specific. Rather than bake Feierabend's answers
 into the gate, the judge is grounded at call time in the **effective
 constitution's HONESTY & SCOPE** — the same source of truth that binds the
@@ -204,7 +216,7 @@ Two consequences:
 Because `voice_base` is admin-editable and `BRAND_SYSTEM` is the block the kit
 stamps per product (§13), the grounding stays accurate for every house **with no
 change to the judge code** — the gate is dynamic without becoming operator-weakenable
-(the six universal defects remain a fixed floor the constitution cannot remove).
+(the twelve universal defects remain a fixed floor the constitution cannot remove).
 
 ## 4b. What the judge sees — the complete grounding
 
@@ -278,7 +290,7 @@ Both guard on the same toggle and both write `beat_veto` on suppression.
 ## 7. Configuration — one toggle; everything else is code
 
 The judge has a deliberately tiny *knob* surface. **Exactly one thing is a
-toggle: whether it runs at all.** Its model, its six universal defects, and its
+toggle: whether it runs at all.** Its model, its twelve universal defects, and its
 thresholds are **code** — constants in the concierge function, versioned with it
 and changed only by a developer. The one part that *does* vary per house — the
 house-rules grounding (§4a) — is not a judge knob at all: it is **derived** from
@@ -291,7 +303,7 @@ the [selling method](SALES.md), which is all live-editable data).
 |---|---|---|---|
 | **On / off** | `concierge_config.outreach.beatJudge` — admin **Engagement → House rules** ("Review every reach-out before it sends") | **config** — live, no deploy | **ON** |
 | Model | `BEAT_JUDGE_MODEL` (`index.ts`) | code | `claude-haiku-5-5` |
-| Universal defects (the six) | `BEAT_JUDGE_CRITERION` (`index.ts`) | code | §4 |
+| Universal defects (the twelve) | `BEAT_JUDGE_CRITERION` (`index.ts`) | code | §4 |
 | House-rules grounding | `houseHonestyRules(config)` — the HONESTY & SCOPE slice of `voice_base` else `BRAND_SYSTEM` | **derived** from the constitution (not a judge knob) | §4a |
 | Temperature · max_tokens · timeout | `judgeBeatLine` (`index.ts`) | code | `0` · `150` · `4000 ms` |
 | Audit rows on/off | `beatAuditOn(config)` (writes `beat_action`/`beat_veto`) | config | on (stamped/scale installs may seed off) |
@@ -340,7 +352,7 @@ persona evals. See [`evals/CATALOG.md`](evals/CATALOG.md).
 
 ## 11. Design trade-offs & extension points
 
-- **Precision over recall, on purpose.** "When uncertain, pass" + six concrete
+- **Precision over recall, on purpose.** "When uncertain, pass" + twelve concrete
   defects keeps false vetoes low. The cost is that a *subtly* off line can slip;
   the mitigation is that the constitution already shapes the draft, and the
   criterion covers the observed failure modes rather than trying to be exhaustive.
@@ -348,7 +360,7 @@ persona evals. See [`evals/CATALOG.md`](evals/CATALOG.md).
   this one ships, because for a *sales* concierge a missed reach-out is a worse
   outcome than a rare unreviewed line, and the base rate of defects is low.
 - **The universal defects are code; the house grounding is derived, not a knob.**
-  The six defects are versioned with the function and changed by a developer. The
+  The twelve defects are versioned with the function and changed by a developer. The
   house-specific truth is read from the constitution (§4a) — dynamic per house,
   but sourced from the honesty text the operator already maintains, never a
   dedicated judge criterion the merchant can loosen. The safety floor stays a
@@ -386,7 +398,7 @@ The judge is part of the **reusable engine**, and the kit —
 engine onto a new storefront. As of this writing, its handling of the judge:
 
 - **Judge code vendored unchanged.** `judgeBeatLine`, `BEAT_JUDGE_MODEL`, and
-  `BEAT_JUDGE_CRITERION` (the six universal defects) live in the pristine
+  `BEAT_JUDGE_CRITERION` (the twelve universal defects) live in the pristine
   `engine/` snapshot and appear in **neither** stamp manifest
   (`stamp/tokens.manifest.json`, `stamp/blocks.manifest.json`). Every stamped
   product gets the judge **byte-identical**, pinned to `ENGINE_VERSION`. This is
@@ -422,7 +434,7 @@ mirrored in [BACKLOG.md](BACKLOG.md).
   and the judge is grounded per call in the effective constitution's HONESTY &
   SCOPE (`houseHonestyRules`, §4a). This both removed the Feierabend seam and
   made the judge catch house-specific claim violations — without adding an
-  operator-weakenable knob (the six universal defects remain a fixed floor).
+  operator-weakenable knob (the twelve universal defects remain a fixed floor).
 - **Per-product criterion via the block manifest** *(considered).* Make
   `BEAT_JUDGE_CRITERION` a Class-2 block the kit rewrites per brand. Trade-off: it
   adds a brand-authored surface to a *safety* control and weakens the "one uniform

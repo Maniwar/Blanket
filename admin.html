@@ -1752,7 +1752,7 @@
 
         <details class="stage" id="stage-talk" open>
           <summary>③ During the conversation — the follow-up ladder</summary>
-          <p class="note">When the visitor goes quiet mid-chat, the concierge follows up on a ladder — quickly at first, then more and more patiently — and only when it has something new to say. <strong>The selling dial paces every rung, even numbers you type.</strong></p>
+          <p class="note">When the visitor goes quiet mid-chat, the concierge follows up a few times, with growing gaps. Each follow-up has one job: pick up their thread, help with the next decision, then a short goodbye. Then it stays quiet until they write. <strong>The selling dial paces every rung, even numbers you type.</strong></p>
           <div class="eng-chips" role="radiogroup" aria-label="Manner" data-stage="stage-talk">
             <button type="button" class="eng-chip" data-preset="discreet" aria-pressed="false">Discreet</button>
             <button type="button" class="eng-chip" data-preset="attentive" aria-pressed="false">Attentive</button>
@@ -1765,26 +1765,26 @@
             <summary>Fine-tune</summary>
           <div class="eng-ladrow">
             <div><label class="micro" for="cfg-nudge1">1st, after <span class="eng-dialmark">⚡</span></label>
-              <input type="number" id="cfg-nudge1" class="mono-field" data-unit="s" data-dial="always" min="3" step="1" placeholder="8"></div>
+              <input type="number" id="cfg-nudge1" class="mono-field" data-unit="s" data-dial="always" min="3" step="1" placeholder="20"></div>
             <div><label class="micro" for="cfg-nudge2">2nd <span class="eng-dialmark">⚡</span></label>
-              <input type="number" id="cfg-nudge2" class="mono-field" data-unit="s" data-dial="always" min="3" step="1" placeholder="30"></div>
+              <input type="number" id="cfg-nudge2" class="mono-field" data-unit="s" data-dial="always" min="3" step="1" placeholder="75"></div>
             <div><label class="micro" for="cfg-nudge3">3rd <span class="eng-dialmark">⚡</span></label>
-              <input type="number" id="cfg-nudge3" class="mono-field" data-unit="s" data-dial="always" min="3" step="1" placeholder="90"></div>
+              <input type="number" id="cfg-nudge3" class="mono-field" data-unit="s" data-dial="always" min="3" step="1" placeholder="180"></div>
             <div><label class="micro" for="cfg-nudge4">4th <span class="eng-dialmark">⚡</span></label>
-              <input type="number" id="cfg-nudge4" class="mono-field" data-unit="s" data-dial="always" min="3" step="1" placeholder="180"></div>
+              <input type="number" id="cfg-nudge4" class="mono-field" data-unit="s" data-dial="always" min="3" step="1" placeholder="300"></div>
             <div><label class="micro" for="cfg-nudge5">5th &amp; later <span class="eng-dialmark">⚡</span></label>
               <input type="number" id="cfg-nudge5" class="mono-field" data-unit="s" data-dial="always" min="3" step="1" placeholder="300"></div>
           </div>
           <div class="ed-grid" style="margin-top:12px;">
-            <div><label class="micro" for="cfg-nudgecap">Follow-ups per conversation, at most (count) <span class="eng-dialmark" title="Blank follows the selling dial">⚡</span></label>
-              <input type="number" id="cfg-nudgecap" class="mono-field" data-unit="×" data-dial="default-only" data-fx="6 + (dial−3)" min="0" step="1" placeholder="6">
+            <div><label class="micro" for="cfg-nudgecap">Follow-ups in a row without an answer, at most (count) <span class="eng-dialmark" title="Blank follows the selling dial">⚡</span></label>
+              <input type="number" id="cfg-nudgecap" class="mono-field" data-unit="×" data-dial="default-only" data-fx="3 + (dial−3)" min="0" step="1" placeholder="3">
               <div class="cfg-state" id="cfg-nudgecap-fx"></div></div>
             <div><label class="micro" for="cfg-holdbudget">Rest after this many turns with nothing new to say (count) <span class="info-badge" title="When a follow-up's moment arrives but there's nothing new worth saying, the concierge holds — silently, and the hold is logged under Actions. After this many silent holds in a row it rests until the visitor speaks or moves.">i</span></label>
               <input type="number" id="cfg-holdbudget" class="mono-field" data-unit="×" min="0" step="1" placeholder="4"></div>
           </div>
           <label class="ck-check" style="display:flex;align-items:center;gap:8px;margin-top:10px;">
             <input type="checkbox" id="cfg-anon-nudges">
-            <span class="micro"><strong>Follow up with guests before they've typed</strong> <span class="info-badge" title="Off = a guest hears one opener and the concierge then waits for them to speak first. On = the ladder above runs for guests too — still only with something new to say.">i</span></span>
+            <span class="micro"><strong>Follow up with guests before they've typed</strong> <span class="info-badge" title="Off = a guest hears one opener and the concierge then waits for them to speak first. On = a guest who hasn’t typed also gets one useful follow-up after the opener, never a series.">i</span></span>
           </label>
           <label class="ck-check" style="display:flex;align-items:center;gap:8px;margin-top:10px;">
             <input type="checkbox" id="cfg-substance-gate" checked>
@@ -4751,7 +4751,7 @@ function renderEngFx() {
   if (al) {
     let echo = $('assert-eng-echo');
     if (!echo) { echo = document.createElement('p'); echo.id = 'assert-eng-echo'; echo.className = 'note'; echo.style.marginTop = '6px'; al.parentNode.insertBefore(echo, al.nextSibling); }
-    const first = engVal('cfg-nudge1', 8).v * mult;
+    const first = engVal('cfg-nudge1', 20).v * mult;
     echo.textContent = 'This dial also paces the whole Engagement tab — every in-chat follow-up runs sooner or later with it, and blank timing fields there take their defaults from it. Right now the first follow-up lands at about ' + engFmt(first) + '.';
   }
   /* per-field Effect readouts: 'always' = engine scales even typed values;
@@ -4780,7 +4780,7 @@ function renderEngFx() {
   const strip = $('eng-ladder-strip');
   if (strip) {
     const rungs = ['cfg-nudge1', 'cfg-nudge2', 'cfg-nudge3', 'cfg-nudge4', 'cfg-nudge5']
-      .map(function (id, i) { return engVal(id, [8, 30, 90, 180, 300][i]).v * mult; });
+      .map(function (id, i) { return engVal(id, [20, 75, 180, 300, 300][i]).v * mult; });
     let cum = 0; const cums = rungs.map(function (r) { cum += r; return cum; });
     const maxT = cums[cums.length - 1];
     strip.innerHTML = '';
@@ -4805,11 +4805,11 @@ function renderEngFx() {
   const lt = $('eng-live-talk');
   if (lt) {
     const rungs2 = ['cfg-nudge1', 'cfg-nudge2', 'cfg-nudge3', 'cfg-nudge4', 'cfg-nudge5']
-      .map(function (id, i) { return engFmt(engVal(id, [8, 30, 90, 180, 300][i]).v * mult); });
-    const cap = engVal('cfg-nudgecap', 6 + (d - 3)).v, hb = engVal('cfg-holdbudget', 4).v;
+      .map(function (id, i) { return engFmt(engVal(id, [20, 75, 180, 300, 300][i]).v * mult); });
+    const cap = engVal('cfg-nudgecap', Math.max(1, 3 + (d - 3))).v, hb = engVal('cfg-holdbudget', 4).v;
     const gate = $('cfg-substance-gate') && $('cfg-substance-gate').checked;
-    lt.textContent = 'Effect at dial ' + label + ': follow-ups at ' + rungs2.join(' → ') + '…, stopping after ' + cap +
-      ' follow-ups, ' + uc.v + ' ignored ones, or ' + hb + ' silent holds — whichever trips first' +
+    lt.textContent = 'Effect at dial ' + label + ': follow-ups at ' + rungs2.slice(0, Math.max(1, Math.min(5, cap))).join(' → ') +
+      (cap > 5 ? '…' : '') + ', the last one a goodbye, stopping after ' + cap + (cap > 4 ? ' follow-ups (more than four in a row reads as spam), ' : ' follow-ups, ') + uc.v + ' ignored ones, or ' + hb + ' silent holds — whichever trips first' +
       (gate ? ', and only with something new to say.' : '.');
   }
   const lp = $('eng-live-postsale');
@@ -4871,9 +4871,9 @@ function renderEngFx() {
       eager:     { 'cfg-opener-signed': '0.7', 'cfg-opener-anon': '1.5', 'cfg-opener-reengage': '0.8', 'cfg-opener-follow': '5', 'cfg-opener-cooldown': '5' }
     },
     'stage-talk': {
-      discreet:  { 'cfg-nudge1': '12', 'cfg-nudge2': '45', 'cfg-nudge3': '135', 'cfg-nudge4': '270', 'cfg-nudge5': '450', 'cfg-nudgecap': '4', 'cfg-holdbudget': '3', 'cfg-anon-nudges': false, 'cfg-substance-gate': true, 'cfg-wrapchip-turns': '2', 'cfg-wrapchip-followup': true },
+      discreet:  { 'cfg-nudge1': '40', 'cfg-nudge2': '180', 'cfg-nudge3': '300', 'cfg-nudge4': '450', 'cfg-nudge5': '450', 'cfg-nudgecap': '2', 'cfg-holdbudget': '3', 'cfg-anon-nudges': false, 'cfg-substance-gate': true, 'cfg-wrapchip-turns': '2', 'cfg-wrapchip-followup': true },
       attentive: { 'cfg-nudge1': '', 'cfg-nudge2': '', 'cfg-nudge3': '', 'cfg-nudge4': '', 'cfg-nudge5': '', 'cfg-nudgecap': '', 'cfg-holdbudget': '', 'cfg-anon-nudges': false, 'cfg-substance-gate': true, 'cfg-wrapchip-turns': '', 'cfg-wrapchip-followup': true },
-      eager:     { 'cfg-nudge1': '5', 'cfg-nudge2': '20', 'cfg-nudge3': '60', 'cfg-nudge4': '120', 'cfg-nudge5': '200', 'cfg-nudgecap': '8', 'cfg-holdbudget': '6', 'cfg-anon-nudges': true, 'cfg-substance-gate': true, 'cfg-wrapchip-turns': '4', 'cfg-wrapchip-followup': true }
+      eager:     { 'cfg-nudge1': '12', 'cfg-nudge2': '45', 'cfg-nudge3': '120', 'cfg-nudge4': '180', 'cfg-nudge5': '240', 'cfg-nudgecap': '4', 'cfg-holdbudget': '6', 'cfg-anon-nudges': true, 'cfg-substance-gate': true, 'cfg-wrapchip-turns': '4', 'cfg-wrapchip-followup': true }
     },
     'stage-postsale': {
       quiet:     { 'cfg-reengage-grace': '480', 'cfg-reengage-postwindow': '72', 'cfg-reengage-postwindow-unit': '3600000', 'cfg-postsale-mode': 'quiet' },

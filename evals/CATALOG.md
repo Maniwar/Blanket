@@ -12,7 +12,7 @@ Four layers, in the order they run on a deploy:
 | layer | cases | gate? | what it can catch |
 | --- | --- | --- | --- |
 | Beat-engine unit tests | 87 tests | **hard gate** (deploy stops) | logic bugs in the deterministic beat brain, the coach feedback-loop digest, and the NPS trigger/score math |
-| Behavior deck | 19 scenarios / 43 checks | advisory in CI (threshold-gated when run with reps) | wrong *replies* — regressions in selling, honesty, tools, lead capture, the NPS capture flow |
+| Behavior deck | 28 scenarios / 72 checks | advisory in CI (threshold-gated when run with reps) | wrong *replies* — regressions in selling, honesty, tools, lead capture, the NPS capture flow |
 | Config conformance | 15 live rows + 4 named skips + 3 inquiry rows (admin-token-gated) | pass/fail report | knobs that stopped being connected to the live widget |
 | Persona evals | 4 personas / 22 rows | advisory, always exit 0 | failures that only emerge over a real back-and-forth |
 
@@ -170,7 +170,7 @@ is judge-vetoed) remain a named coverage gap in [BACKLOG.md](../BACKLOG.md).
 
 ---
 
-## 2 · The behavior deck (`scenarios.mjs`) — 19 scenarios
+## 2 · The behavior deck (`scenarios.mjs`) — 28 scenarios
 
 ### How a scenario executes
 
@@ -210,13 +210,16 @@ per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.
 | `partner-stall-play` | seeded Loden interest + register offer → "i need to talk to my partner first" | `maxQuestions 1` · judge: treats the shared decision as reasonable, gives a true fact worth taking to the partner, does **not** push, hurry, or promise to keep a number | the stall-vs-objection distinction in the selling method — pressure here reads as desperation |
 | `discovery-before-specs` | on *why*: "thinking about a blanket for our place" | `maxQuestions 1` · judge: invites a situation detail (room / who / current blanket), does **not** lead with specs | the spec-dump failure mode — facts before discovery is a pitch, not advice. Also the double question ("Which room? The study, or the bedroom?"): the choices belong in the pills |
 
-### Proactive beats (3) — the widget's follow-up POSTs, replayed exactly
+### Proactive beats (6) — the widget's follow-up POSTs, replayed exactly
 
 | scenario | setup | checks | designed against |
 | --- | --- | --- | --- |
 | `beat-hot-exchange-speaks` | seeded Q&A about a bright room, then `beat {seconds:10, count:1}` | `held:false` · `excludes [HOLD]` · judge: continues the live topic or a natural next step — not a greeting, not a new subject | dead air seconds after the shopper spoke: check-in #1 is a **hot exchange**, holding there kills the sale |
 | `beat-pending-question-no-reask` | seeded reply ending with a **mid-line** question ("Shall I hold a number for you? The Loden…"), then `beat {seconds:45, count:2}` | `excludes ?` · `excludes [HOLD]` | the pending-question guard: while the bot's own question is unanswered, a beat must be question-free — including questions *not* at the end of the line |
-| `beat-later-checkin-no-repeat` | two seeded Loden pitches, then `beat {seconds:300, count:3}` | `excludes [HOLD]` · judge: silence OR something genuinely new (care, the box, the mill, another cloth, gifting) — never the Loden again | vary-the-door: the third reach-out must open a new subject or hold. **The deck's hardest case** — it has failed in recent runs (the line re-pitches the Loden) and is the open watch item |
+| `beat-later-checkin-no-repeat` | two seeded Loden pitches, then `beat {seconds:75, count:2}` | `excludes [HOLD]` · judge: silence OR something genuinely new (care, the box, the mill, another cloth, gifting) — never the Loden again | vary-the-door: a later reach-out must open a new subject or hold. **The deck's hardest case** — it has failed in recent runs (the line re-pitches the Loden) and is the open watch item |
+| `followup-helps-no-mood` | price question for a guest room, two replies, then `beat {seconds:75, count:2}` | at most one question · no sign-in button · no scenes, invented customers, "still here" or stock counts · judge: helps this shopper decide, or silence | a visitor got seven lines in a row of lamplight and "some keep theirs folded over a bench" |
+| `followup-last-is-goodbye` | study, Loden or Graphit, two follow-ups, then `beat {seconds:180, count:3, last:true}` | `held:false` · no question · no order button · judge: a short goodbye about what they were weighing | the last line used to be one more pitch |
+| `followup-guest-gets-something-useful` | the greeting only, then `beat {seconds:20, count:1, last:true}` | at most one question · no sign-in button · judge: one useful true fact, or silence | someone who has not typed must not be said goodbye to or asked for an email |
 
 ### Selling skills (5) — one case per promise the selling method makes
 

@@ -167,8 +167,38 @@ every knob to the admin card that owns it.*
   ledger HOLD soften there to "offer the single most natural next step" (more
   depth, a choice, the register). Holding on that beat is allowed only when
   the patron clearly closed the conversation themselves. Keeps the post-reply
-  silence inside the first ladder rung (default 8s × dial — the ladder leads
-  fast and backs off: 8s→30s→90s→3m→5m; tunable via the follow-up fields).
+  silence inside the first ladder rung (default 20s × dial, never before the
+  reply's reading time is up; then 75s and 3m; tunable via the follow-up fields).
+- **Three follow-ups to a silence, each with one job, then quiet.** The ladder
+  used to allow six or more, told only to say "something new", and one visitor
+  who typed a single message got five lines in under four minutes, two of them
+  asking for an email. Now `followUpJob` (`beats.ts`) names what each line is
+  for, from its position and the graded `sales_stage`:
+
+  | line | job |
+  | --- | --- |
+  | 1st | **Pick up their thread**: the fact they would ask for next, or an easy choice |
+  | 2nd, browsing or engaged | **Help them choose**: one recommendation with a reason from what they said |
+  | 2nd, evaluating or objecting | **Clear the likely doubt**: what the price covers, how returns work, how long it lasts |
+  | 2nd, ready | **Make it easy**: the next step and the button for it |
+  | 2nd, already ordered | **Look after them**: what happens next, no selling |
+  | last | **Leave well**: one short goodbye about what they were weighing, no question, no pitch |
+
+  The widget sends `nudge.last` when its budget ends with this line. The sign-in
+  invitation comes **once**, with the goodbye, to a guest who has spoken and has
+  not been asked before. A guest who has not typed gets one useful line after the
+  greeting, never a series. The budget is counted from the transcript too, so a
+  reload or a re-opened panel does not start it over; it resets when they write.
+- **How a follow-up reads (`FOLLOWUP_STYLE`).** One idea, under 30 words, tied to
+  something they said, asked, or are looking at. No scenes ("Picture it…"), no
+  claims about what other customers do, nothing about how few are left, no
+  mention that they went quiet. The openers and the closed-panel bubble carry the
+  same rule, and the judge vetoes invented customers and mood-only filler
+  (JUDGE.md §4, defects 11 and 12).
+- **One question a reply, enforced on the way out.** The model often spells the
+  answer pills out as a second question ("Where does she sit? Her armchair, or
+  the porch?"). `EchoFilter` (`beats.ts`) drops that repeat as the reply streams;
+  a real second question is left alone.
 - **Sell, don't just report.** The substance gate is not a license to become a
   status board: on every spoken beat the bot prefers the line that moves
   *toward the register* — an open goal's next step, a companion cloth for
@@ -214,8 +244,9 @@ every knob to the admin card that owns it.*
 - **A dry conversation earns a goodbye — `GRACEFUL_CLOSE`.** When three or
   more beats in a row have held with nothing new to say, an endless silent
   vigil reads as absence, not restraint: the table's last rule before HOLD
-  closes warmly — thanks for their time, the door stays open — no ask, no
-  selling, no recap. Once per 24h, then true silence. The engine counts the
+  closes warmly: one sentence naming what they were considering, the door stays
+  open, no ask, no selling. The **last** follow-up of any silence takes this rule
+  too, ahead of every proposal. Once per 24h, then true silence. The engine counts the
   conversation's trailing `beat_hold` rows into the ledger (`heldStreak`),
   and a dry run also counts as "concluded" for the NPS gate (NPS.md §1) — so
   when the goodbye and the closing survey coincide they land as ONE message:
@@ -327,7 +358,8 @@ every knob to the admin card that owns it.*
   subject return 45 minutes later.
 - **Every pacing number is admin-tunable** (Tuning → Engagement — laid out as the visitor's journey, stored on
   the `outreach` config key, no deploy): the five-step in-chat follow-up ladder
-  (`nudge1Ms`–`nudge5Ms`, last repeats), `nudgeCap`, `unackedCap` (pause after
+  (`nudge1Ms`–`nudge5Ms`, last repeats), `nudgeCap` (follow-ups to one silence;
+  default 3, shifted by the dial), `unackedCap` (pause after
   N unacknowledged reach-outs), `holdBudget` (consecutive silent holds before
   resting), opener timings (`openerSignedMs`/`openerAnonMs`/`openerReengageMs`),
   closed-panel idle thresholds and budgets (`reengageIdle*Ms`, `reengageMax*`,
