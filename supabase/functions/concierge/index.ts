@@ -3844,8 +3844,10 @@ function sellingBlock(data: ConciergeData): string {
     const list = inquiryForms.map((f) => `{{form:${f.slug}}} for ${f.title.toLowerCase()}`).join("; ");
     const firstTok = `{{form:${inquiryForms[0].slug}}}`;
     // With the offer form switched off, "present the matching form" left only the
-    // viewing form to match, and someone naming a price was handed that.
-    const takesOffers = inquiryForms.some((f) => /offer/i.test(f.slug + " " + f.title));
+    // viewing form to match, and someone naming a price was handed that. A general
+    // "contact us" form still takes offers, so only an all-viewings house refuses.
+    const takesOffers = inquiryForms.some((f) =>
+      !/view|visit|tour|appointment|test.?drive/i.test(f.slug + " " + f.title) || /offer/i.test(f.slug + " " + f.title));
     s += "\nINQUIRY FORMS (the shopper's path to the owner — the form IS how they reach the house):\n" +
       (takesOffers ? "" : "- THE HOUSE TAKES NO OFFERS, and no form here is for one. When someone names a lower price or " +
         "asks to negotiate, hold the price kindly and go on with what they need. Never hand them another form " +
