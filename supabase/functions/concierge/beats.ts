@@ -1645,9 +1645,10 @@ export function followUpJob(m: FollowUpMoment): string {
       "is what they are reading about. You may add what you can help with." + noInvite;
   }
   if (m.last) {
-    return "JOB: LEAVE WELL. This is your last line before you go quiet. One short sentence, the way " +
-      "you would say it at a door: that they can come back to what THEY asked about, named in a few plain words, " +
-      "whenever it suits them. No question mark, no new fact, no pitch, no advice." +
+    return "JOB: LEAVE WELL. This is your last line before you go quiet. One short sentence, close to one of " +
+      "these, with their own subject in it: 'No rush. If you want to talk more about SUBJECT, I'm here.' or 'Take " +
+      "your time deciding on SUBJECT. I'm here when you want to pick it up.' SUBJECT is the thing itself in plain " +
+      "words, never 'your question' or 'whatever you were asking about'. No question mark, no new fact, no pitch, no advice." +
       (m.signedIn || m.invitedBefore ? noInvite
         : " They are not signed in, so add a second short sentence saying that if they sign in you will remember " +
           "this for next time, then {{action:signin}} on its own line. Never send that button without the " +
