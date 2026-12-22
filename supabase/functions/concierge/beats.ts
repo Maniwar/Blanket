@@ -1638,8 +1638,8 @@ export function followUpJob(m: FollowUpMoment): string {
   const noInvite = " Do not invite them to sign in.";
   if (!m.spoke) {
     return "JOB: BE USEFUL ABOUT WHAT THEY ARE READING. They have not said anything yet. Give one fact from " +
-      "KNOWLEDGE that helps someone decide about what is on their screen, or ask one easy question they can " +
-      "answer with a tap." + noInvite;
+      "KNOWLEDGE that helps someone decide about what is on their screen, such as what the price covers, how " +
+      "returns work, how to choose, or how to care for it. You may add what you can help with." + noInvite;
   }
   if (m.last) {
     return "JOB: LEAVE WELL. This is your last line before you go quiet. One short sentence, the way " +

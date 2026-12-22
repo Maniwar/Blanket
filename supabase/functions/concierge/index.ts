@@ -9181,13 +9181,14 @@ async function handleReengage(req: Request): Promise<Response> {
     const customer = await verifyUser(req);
 
     let cid: string | null = null;
+    let stage: string | null = null;
     let goalStatus: Record<string, { status?: string }> | null = null;
     if (sessionKey) {
-      const rows = await pgSelect<{ id: string; goal_status: Record<string, { status?: string }> | null }>(
-        `concierge_conversations?select=id,goal_status&session_key=eq.${
+      const rows = await pgSelect<{ id: string; sales_stage: string | null; goal_status: Record<string, { status?: string }> | null }>(
+        `concierge_conversations?select=id,goal_status,sales_stage&session_key=eq.${
           encodeURIComponent(sessionKey)}&order=created_at.desc&limit=1`,
       );
-      if (rows && rows[0]) { cid = rows[0].id; goalStatus = rows[0].goal_status; }
+      if (rows && rows[0]) { cid = rows[0].id; goalStatus = rows[0].goal_status; stage = rows[0].sales_stage || null; }
     }
 
     // Optional synchronous re-grade for the freshest possible status (admin
@@ -9215,6 +9216,7 @@ async function handleReengage(req: Request): Promise<Response> {
     // logged to the conversation, so read them back and bind the same rules
     // the in-panel beats follow: spent subjects, no re-asks, hold when dry.
     let recentLines: string[] = [];
+    let lastSaid = ""; // the shopper's own last words, when they have spoken
     let pendingAsk = false;
     {
       // Scope the guard to the PATRON, not just the current conversation: a
@@ -9238,6 +9240,7 @@ async function handleReengage(req: Request): Promise<Response> {
         if (prior && prior.length) {
           recentLines = prior.filter((m) => m.role === "assistant")
             .map((m) => String(m.content)).slice(0, 6);
+          lastSaid = maskContacts(String(prior.find((m) => m.role === "user")?.content ?? "")).slice(0, 300);
           // pending = a '?' ANYWHERE in the trailing assistant run (nothing
           // from the visitor since) — not only when a line ends in one
           const run: string[] = [];
@@ -9265,8 +9268,12 @@ async function handleReengage(req: Request): Promise<Response> {
         " Only if nothing NEW and TRUE is left — not even a small piece of house expertise keyed to " +
         "where they are reading — hold (set speak to false)."
       : "";
+    // A pop-up that questions someone who has never written reads as spam, and
+    // this prompt used to hold only a goal to "discover", so asking was all it did.
     const askOrStatement = pendingAsk
       ? "as one plain statement with NO question mark. "
+      : !lastSaid
+      ? "as a plain statement with NO question mark: they have not spoken to you yet. "
       : "as a plain statement or one light question, whichever helps them more. ";
 
     // The Sales Ledger decides the bubble's action too — and a HOLD decision
@@ -9333,6 +9340,10 @@ async function handleReengage(req: Request): Promise<Response> {
       (typeof data.config?.voice_notes === "string" && data.config.voice_notes.trim()
         ? " House voice notes: " + data.config.voice_notes.trim().slice(0, 400)
         : "");
+    const bubbleKnowledge = data.kbText
+      ? "\n\nKNOWLEDGE (the only source for any fact in the line):\n" + data.kbText + "\n\n"
+      : "";
+    const saidClause = lastSaid ? ` The last thing they wrote to you: "${lastSaid}".` : "";
     let sys: string;
     if (postSale) {
       // They JUST commissioned — never "still eyeing it". Congratulate lightly if
@@ -9346,7 +9357,7 @@ async function handleReengage(req: Request): Promise<Response> {
         "register card in another name, " + askOrStatement +
         (signed ? "They are a signed-in patron." : "They are an anonymous visitor.") +
         " Plain text only: no markdown, no quotation marks, no {{tokens}}. Just the line." +
-        SECTION_PRIVACY + bubbleVoice + houseClause + repeatGuard + bubbleBrief + beatNotesClause(data.config);
+        SECTION_PRIVACY + saidClause + bubbleVoice + bubbleKnowledge + houseClause + repeatGuard + bubbleBrief + beatNotesClause(data.config);
     } else {
       const open = goalStatus
         ? data.goals.filter((g) => (goalStatus![g.slug]?.status ?? "unmet") !== "met")
@@ -9358,7 +9369,9 @@ async function handleReengage(req: Request): Promise<Response> {
       const goal = open.find((g) => !!section && goalSections(g).includes(section)) || open[0];
       const advanceLine = bubbleDecision
         ? bubbleDecision.detail
-        : (goal!.label + " — " + goal!.description);
+        : followUpJob({ count: 2, last: false, spoke: !!lastSaid, stage, signedIn: signed, invitedBefore: true }) +
+          " Talk about the product or their question, never about the page or its sections." +
+          (lastSaid && goal ? " If it fits naturally, this also serves: " + goal.label : "");
       sys =
         `You are ${houseIdentity(data)}. Write ONE short ` +
         "outreach line (max 30 words) to a shopper who is reading " + sectionDescriptor(section) +
@@ -9366,7 +9379,7 @@ async function handleReengage(req: Request): Promise<Response> {
         "them: " + advanceLine + ". Warm, specific, " + askOrStatement +
         (signed ? "They are a signed-in patron; a small nod to that is welcome." :
         "They are an anonymous visitor.") + " Plain text only: no markdown, no quotation marks, no " +
-        "{{tokens}}, no greeting boilerplate. Just the line." + SECTION_PRIVACY + bubbleVoice + houseClause +
+        "{{tokens}}, no greeting boilerplate. Just the line." + SECTION_PRIVACY + saidClause + bubbleVoice + bubbleKnowledge + houseClause +
         repeatGuard + bubbleBrief + beatNotesClause(data.config);
     }
     // The sales-strategist coach briefs the bubble draft too (default ON; same
@@ -9401,8 +9414,8 @@ async function handleReengage(req: Request): Promise<Response> {
         tools: [{
           name: "beat_line",
           description:
-            "Deliver this outreach: speak the one line, or hold (show nothing). Silence is for when " +
-            "there is truly NOTHING new and true left to offer.",
+            "Deliver this outreach: speak the one line, or hold (show nothing). Hold when nothing you " +
+            "could honestly say would help this shopper.",
           input_schema: {
             type: "object",
             properties: {

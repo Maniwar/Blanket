@@ -353,6 +353,10 @@ every knob to the admin card that owns it.*
   subjects, no re-asks while a question is pending, and an explicit hold
   (`{hold:true}`) when nothing new is left, which the client honors with
   silence (no canned fallback line) until the patron shows fresh activity.
+  The bubble is given KNOWLEDGE, the shopper's last words and the same
+  stage-based job as the in-panel lines, and it never asks a question of someone
+  who has not written yet. (It used to get only an open goal such as "discover who
+  it is for", so every bubble was a cold question.)
   For a signed-in patron the guard reads across their **recent conversations**,
   not just the current one — a wrap-up or quiet-window expiry opens a fresh
   conversation row, and a guard scoped to the new (empty) row let the same
