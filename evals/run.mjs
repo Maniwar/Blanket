@@ -20,7 +20,7 @@
 //
 // Exit code: 0 if every check meets the threshold, 1 otherwise (CI-friendly).
 
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { scenarios } from "./scenarios.mjs";
 import { judge } from "./judge.mjs";
@@ -296,4 +296,6 @@ function selftest() {
   process.exit(ok === cases.length ? 0 : 1);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+// Imported by judge-calibration.mjs, so run only when called directly. realpath,
+// because through a symlinked folder the two would differ and nothing would run.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) main();
