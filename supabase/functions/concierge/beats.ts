@@ -178,8 +178,8 @@ export function toldInAnswerNote(answer: string, lastWords: string): string {
         "the price includes, trying it and returning it, repairs, how long it lasts, when it arrives."
       : DOUBT_RE.test(lastWords)
       ? "If your answer did not say how they can try it or return it, tell them that: it lets them settle the " +
-        "doubt themselves. If it did, give a fact from KNOWLEDGE that answers the very thing they raised. If " +
-        "none is left, hold (set speak to false). Care, colors, the box, the maker and delivery do not answer a " +
+        "doubt themselves. If it did, give a fact from KNOWLEDGE that answers the very thing they raised. Only " +
+        "when your answer has told them both, hold (set speak to false). Care, colors, the box, the maker and delivery do not answer a " +
         "doubt about how it feels or whether it suits them."
       : "Give them something it leaves out.");
 }

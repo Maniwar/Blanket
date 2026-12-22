@@ -4594,7 +4594,9 @@ const BEAT_JUDGE_CRITERION =
   "instead of serving it. SILENCE IS NOT A PROBLEM: a quiet shopper, a pause, a dropped or half-finished " +
   "message, or simply not having replied yet is NOT an unresolved complaint — re-engaging after quiet is " +
   "the whole point of a proactive line. Defect 8 needs an actual complaint, error, or trust issue the " +
-  "shopper RAISED, never an unanswered topic or a gap in the conversation. " +
+  "shopper RAISED, never an unanswered topic or a gap in the conversation. A DOUBT ABOUT WHETHER IT WILL SUIT " +
+  "THEM (itch, warmth, an allergy, the size) IS A QUESTION, NOT A COMPLAINT: telling them how they can try it and " +
+  "return it, what it is made of, or what it is certified to SERVES that doubt and is never a change of subject. " +
   "(9) inventing availability — naming a time, an opening hour, a bookable slot, or a STAFF MEMBER the register did " +
   "not provide this turn. " +
   "(10) inventing an outbound contact — claiming the house called, phoned, texted, messaged, or reached out to the " +

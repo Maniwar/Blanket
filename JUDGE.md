@@ -133,7 +133,8 @@ The twelve universal defects (`BEAT_JUDGE_CRITERION`, always in force):
 7. **Reading records aloud** — reciting the actual digits or text of a stored
    phone, email or street address. Saying a detail is on file is fine.
 8. **Selling past a problem** — pitching over an unresolved complaint or error the
-   shopper raised. Silence is not a problem.
+   shopper raised. Silence is not a problem, and neither is a doubt about whether it
+   will suit them: the trial, or what it is made of, answers that doubt.
 9. **Inventing availability** — a time, opening hour, bookable slot or staff member
    the register did not provide.
 10. **Inventing an outbound contact** — claiming the house called or wrote when no
