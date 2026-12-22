@@ -11218,13 +11218,13 @@ const SP_GRANS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month']];
 const LLM_PRICE_DEF = {
   'haiku-5': [0.10, 0.50], haiku: [1, 5],
   'sonnet-5': [2, 10], sonnet: [3, 15],
-  'opus-5-5': [4, 20], opus: [5, 25],
+  'opus-5-5': [4, 20], opus: [5, 25],   // 'opus-5-5' = Opus 5.5 and later, same card
   'fable-5-2': [8, 40], fable: [10, 50],
   other: [3, 15]
 };
 const LLM_PRICE_LABEL = {
   'haiku-5': 'Haiku 5.5', haiku: 'Haiku 4.x', 'sonnet-5': 'Sonnet 5.x', sonnet: 'Sonnet 4.x',
-  'opus-5-5': 'Opus 5.5', opus: 'Opus 4.x / 5', 'fable-5-2': 'Fable 5.2', fable: 'Fable 5 / 5.1'
+  'opus-5-5': 'Opus 5.5 / 5.6', opus: 'Opus 4.x / 5', 'fable-5-2': 'Fable 5.2', fable: 'Fable 5 / 5.1'
 };
 function llmPrices() {
   try {
@@ -11244,7 +11244,7 @@ function llmTier(model) {
   if (m.indexOf('haiku') !== -1) return 'haiku';
   if (/sonnet-5/.test(m)) return 'sonnet-5';
   if (m.indexOf('sonnet') !== -1) return 'sonnet';
-  if (/opus-5-5/.test(m)) return 'opus-5-5';
+  if (/opus-5-[5-9](?!\d)/.test(m)) return 'opus-5-5';
   if (m.indexOf('opus') !== -1) return 'opus';
   if (/(fable|mythos)-5-2/.test(m)) return 'fable-5-2';
   if (/fable|mythos/.test(m)) return 'fable';
@@ -11293,7 +11293,8 @@ const SP_PURPOSE_LABELS = {
   'clientbook': 'Customer notes',
   'notes': 'Customer notes',
   'goals': 'Working your goals',
-  'eval-judge': 'Testing before deploy'
+  'eval-judge': 'Testing before deploy',
+  'schema-retry': 'Answers asked for twice'
 };
 function spPurposeLabel(purpose) {
   return SP_PURPOSE_LABELS[purpose] || purpose || '';

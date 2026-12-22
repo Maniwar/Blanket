@@ -1284,8 +1284,13 @@ export function safeWatchUrl(raw: string): boolean {
 //              5.5, Opus 4.7, 4.8, 5 and 5.5, Fable and Mythos (any non-default
 //              value). Still accepted by Haiku 4.5 and the 4.6 models.
 //   tool       a FORCED tool_choice ({type:"tool"} / {type:"any"}) is a 400 on
-//              Opus 5.5, Sonnet 5.5, Fable 5.1 / 5.2 and Mythos 5.1 / 5.2. It
+//              Opus and Sonnet from 5.5 on, and Fable and Mythos from 5.1 on. It
 //              becomes {type:"auto"} with the instruction to call that tool.
+//              Matched as "from this version on", not as a list: the admin's
+//              model picker is live, so it offers a new model the day it ships,
+//              and a list written before that day would force the tool and 400.
+//              Guessing "auto" for a model that would have taken a forced tool
+//              costs nothing; guessing the other way breaks every such call.
 //   thinking   Haiku 5.5 THINKS when `thinking` is omitted (Haiku 4.5 did not).
 //              Every route here was written for a model that answered straight
 //              away, and the proactive ones are latency-critical, so where a
@@ -1293,10 +1298,18 @@ export function safeWatchUrl(raw: string): boolean {
 //              behaviour the routes were tuned on. (Accepted at effort high or
 //              below, which is every route here.) Bigger models keep their own
 //              default: a house that picks Opus for a job is choosing depth.
+//   room       Those bigger 5.x models think on every request unless told not
+//              to (from 5.5 on it cannot be turned off), and the thinking is
+//              paid out of max_tokens. The routes here ask for 150 to 1,024, so
+//              the thinking could use all of it and leave no answer. Where the
+//              caller chose neither thinking nor effort, the ceiling is raised
+//              by THINKING_ROOM. It is a ceiling: unused room is not billed.
 
 const NO_SAMPLING_RE = /claude-(haiku-5|sonnet-5|opus-5|opus-4-[78]|fable|mythos)/i;
-const NO_FORCED_TOOL_RE = /claude-(opus-5-5|sonnet-5-5|fable-5-[12]|mythos-5-[12])/i;
+const NO_FORCED_TOOL_RE = /claude-((opus|sonnet)-5-[5-9]|(fable|mythos)-5-[1-9])(?!\d)/i;
 const THINKS_BY_DEFAULT_FAST_RE = /claude-haiku-5/i;
+const THINKS_BY_DEFAULT_DEEP_RE = /claude-(opus|sonnet|fable|mythos)-5/i;
+const THINKING_ROOM = 4000;
 
 export function adaptRequestForModel(
   body: Record<string, unknown>,
@@ -1334,7 +1347,20 @@ export function adaptRequestForModel(
   if (out.thinking === undefined && THINKS_BY_DEFAULT_FAST_RE.test(model)) {
     out.thinking = { type: "disabled" };
   }
+  if (out.thinking === undefined && out.output_config === undefined &&
+      typeof out.max_tokens === "number" && THINKS_BY_DEFAULT_DEEP_RE.test(model)) {
+    out.max_tokens += THINKING_ROOM;
+  }
   return out;
+}
+
+/** True when the API gave up on matching a strict schema. The 5.6 models can end
+ *  that way, and it arrives as a 200, so nothing about the status says so. The
+ *  content may hold half a tool call and must not be read (messagesFetch
+ *  discards it and asks again without strict). */
+export function missedSchema(message: unknown): boolean {
+  return !!message && typeof message === "object" &&
+    (message as { stop_reason?: unknown }).stop_reason === "schema_enforcement_failed";
 }
 
 // ── Strict tool use on forced calls ──────────────────────────────────────────

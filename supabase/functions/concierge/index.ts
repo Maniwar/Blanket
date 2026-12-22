@@ -71,6 +71,7 @@ import {
   type SubjectName,
   stripRetiredBetas,
   withoutAddedStrict,
+  missedSchema,
   hasBareToolLine,
   stripBareToolLines,
 } from "./beats.ts";
@@ -2958,9 +2959,10 @@ let strictToolsOn = true;
  *  that matters more than it looks: the judge and coach are fail-open, so a
  *  rejected request silently ships lines unjudged) and retired betas are
  *  dropped. A forced tool goes out strict; if the API refuses the strict
- *  form with a 400, the same request is resent without it — strict can make
- *  a call stricter, never make a working call fail. A body that is not JSON
- *  goes out exactly as written. */
+ *  form with a 400, or gives up on the schema (missedSchema: a 200 whose
+ *  content must not be used), the same request is resent without it — strict
+ *  can make a call stricter, never make a working call fail. A body that is
+ *  not JSON goes out exactly as written. */
 async function messagesFetch(init: RequestInit): Promise<Response> {
   let next: RequestInit = init;
   let plain: { body: Record<string, unknown>; names: string[] } | null = null;
@@ -2981,7 +2983,17 @@ async function messagesFetch(init: RequestInit): Promise<Response> {
     }
   } catch { /* send it as written */ }
   const res = await fetch("https://api.anthropic.com/v1/messages", next);
-  if (res.status !== 400 || !plain) return res;
+  if (!plain) return res;
+  if (res.ok && (res.headers.get("content-type") || "").includes("json")) {
+    // deno-lint-ignore no-explicit-any
+    const j = await res.clone().json().catch(() => null) as any;
+    if (!missedSchema(j)) return res;
+    // Billed even though it is thrown away, so it is metered under its own name.
+    // The schema itself is fine, so the tool is not marked as refused.
+    logLlmUsage("schema-retry", j.model || "", j.usage);
+    return await fetch("https://api.anthropic.com/v1/messages", { ...next, body: JSON.stringify(plain.body) });
+  }
+  if (res.status !== 400) return res;
   const why = await res.text().catch(() => "");
   const retry = await fetch("https://api.anthropic.com/v1/messages", { ...next, body: JSON.stringify(plain.body) });
   // only a plain request that then works says strict was the problem
@@ -6292,7 +6304,7 @@ async function handlePromptReviewPost(req: Request): Promise<Response> {
   // take the platform's server-side refusal fallback, which re-routes a
   // declined review instead of failing it (beta server-side-fallback-2026-07-01).
   const thinkingReviewer = /claude-(opus-5|fable|mythos|sonnet-5)/i.test(model);
-  const fallbackReviewer = /claude-(opus-5|fable-5-[12]|sonnet-5-5)/i.test(model);
+  const fallbackReviewer = /claude-(opus-5|fable-5-[1-9]|sonnet-5-[5-9])(?!\d)/i.test(model);
   try {
     const res = await llmFetch("prompt-review", {
       method: "POST",

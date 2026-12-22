@@ -11,7 +11,7 @@ Four layers, in the order they run on a deploy:
 
 | layer | cases | gate? | what it can catch |
 | --- | --- | --- | --- |
-| Beat-engine unit tests | 85 tests | **hard gate** (deploy stops) | logic bugs in the deterministic beat brain, the coach feedback-loop digest, and the NPS trigger/score math |
+| Beat-engine unit tests | 87 tests | **hard gate** (deploy stops) | logic bugs in the deterministic beat brain, the coach feedback-loop digest, and the NPS trigger/score math |
 | Behavior deck | 19 scenarios / 43 checks | advisory in CI (threshold-gated when run with reps) | wrong *replies* — regressions in selling, honesty, tools, lead capture, the NPS capture flow |
 | Config conformance | 15 live rows + 4 named skips + 3 inquiry rows (admin-token-gated) | pass/fail report | knobs that stopped being connected to the live widget |
 | Persona evals | 4 personas / 22 rows | advisory, always exit 0 | failures that only emerge over a real back-and-forth |
@@ -125,7 +125,9 @@ asserts the table's decision. The tables after it cover the rest of `beats.ts`.
 | test | what it pins |
 | --- | --- |
 | adaptRequestForModel drops sampling params on models that 400 on them | `temperature` and friends are removed where the model rejects them |
-| adaptRequestForModel turns a forced tool into auto + an instruction only where forced is a 400 | Opus 5.5 gets auto plus a "call this tool" line; Haiku 5.5 keeps the forced tool |
+| adaptRequestForModel turns a forced tool into auto + an instruction only where forced is a 400 | Opus and Sonnet from 5.5 on, and Fable from 5.1 on, get auto plus a "call this tool" line, including versions newer than the code; Haiku 5.5 and older models keep the forced tool |
+| adaptRequestForModel leaves an always-thinking model room to answer | a 150-token call grows on Opus, Sonnet and Fable 5.x, where thinking would use it up; other models, and callers that chose their own thinking or effort, keep the cap they asked for |
+| missedSchema spots the 200 that must not be read | only `schema_enforcement_failed` counts; ordinary stops, refusals and junk do not |
 | adaptRequestForModel keeps Haiku 5.5 from thinking unless the caller chose to | thinking is off on Haiku 5.5 unless the caller set it |
 | stripRetiredBetas removes only the GA prompt-caching beta | other beta headers survive |
 | stripBareToolLines removes a tool the model named instead of calling | a line that only names a tool is cut, leaving no gap |

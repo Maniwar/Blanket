@@ -189,7 +189,7 @@ insert into public.concierge_admins (email) values
 
 insert into public.concierge_config (key, value) values
   ('enabled',    'true'::jsonb),
-  ('model',      '"claude-sonnet-4-5"'::jsonb),
+  ('model',      '"claude-haiku-5-5"'::jsonb),
   ('max_tokens', '1024'::jsonb),
   ('greeting',   to_jsonb($cfg$Good evening from the Allgäu. I am the mill's concierge — ask me anything about the wool, the weave, or the number that will be yours.$cfg$::text)),
   ('voice_notes', '""'::jsonb),

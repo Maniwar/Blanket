@@ -23,6 +23,7 @@ import {
   spentDoorsNote,
   strictSchema,
   withoutAddedStrict,
+  missedSchema,
   stripRetiredBetas,
   stripBareToolLines,
   safeWatchUrl,
@@ -953,10 +954,10 @@ Deno.test("safeWatchUrl refuses anything that is not a public https page", () =>
 // error anywhere — it ships lines unjudged. These pin the translations.
 
 Deno.test("adaptRequestForModel drops sampling params on models that 400 on them", () => {
-  for (const model of ["claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-4-8", "claude-fable-5-2"]) {
+  for (const model of ["claude-haiku-5-5", "claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-5", "claude-sonnet-5-6", "claude-opus-4-8", "claude-fable-5-2"]) {
     const out = adaptRequestForModel({ model, temperature: 0, top_p: 0.5, top_k: 5, max_tokens: 10 });
     assert(!("temperature" in out) && !("top_p" in out) && !("top_k" in out), `${model} kept a sampling param`);
-    assertEq(out.max_tokens, 10, `${model} max_tokens`);
+    assert(Number(out.max_tokens) >= 10, `${model} lost its max_tokens`);
   }
   // Haiku 4.5 still accepts temperature — an old pin keeps its determinism
   assertEq(adaptRequestForModel({ model: "claude-haiku-4-5-20251001", temperature: 0 }).temperature, 0, "haiku 4.5 temperature");
@@ -974,6 +975,39 @@ Deno.test("adaptRequestForModel turns a forced tool into auto + an instruction o
   const hk = adaptRequestForModel({ model: "claude-haiku-5-5", system: "Judge.", tool_choice: forced });
   assertEq((hk.tool_choice as { type: string }).type, "tool", "haiku 5.5 keeps forced");
   assertEq(hk.system, "Judge.", "haiku 5.5 system untouched");
+  const choice = (model: string) =>
+    (adaptRequestForModel({ model, tool_choice: forced }).tool_choice as { type: string }).type;
+  // The rule is "from this version on": the admin's picker is live, so a model
+  // newer than this file must work the day it ships.
+  for (const m of ["claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-7", "claude-fable-5-1", "claude-fable-5-3", "claude-mythos-5-2"]) {
+    assertEq(choice(m), "auto", `${m} must not be sent a forced tool`);
+  }
+  // ...and the models before the change keep the stronger, forced form
+  for (const m of ["claude-opus-5", "claude-sonnet-5", "claude-fable-5", "claude-opus-4-8", "claude-sonnet-4-6", "claude-opus-4-6-20260205"]) {
+    assertEq(choice(m), "tool", `${m} accepts a forced tool`);
+  }
+});
+
+Deno.test("adaptRequestForModel leaves an always-thinking model room to answer", () => {
+  const cap = (model: string, extra: Record<string, unknown> = {}) =>
+    adaptRequestForModel({ model, max_tokens: 150, ...extra }).max_tokens as number;
+  for (const m of ["claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-6", "claude-sonnet-5", "claude-fable-5-2"]) {
+    assert(cap(m) >= 2000, `${m}: 150 tokens would all go to thinking`);
+  }
+  // models that are not thinking keep exactly what the route asked for
+  for (const m of ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-opus-4-8", "claude-sonnet-4-6"]) {
+    assertEq(cap(m), 150, `${m} cap untouched`);
+  }
+  // a caller that chose its own thinking or effort already sized the call
+  assertEq(cap("claude-opus-5-6", { output_config: { effort: "medium" } }), 150, "chosen effort");
+  assertEq(cap("claude-opus-5-6", { thinking: { type: "adaptive" } }), 150, "chosen thinking");
+});
+
+Deno.test("missedSchema spots the 200 that must not be read", () => {
+  assert(missedSchema({ stop_reason: "schema_enforcement_failed", content: [{ type: "tool_use" }] }), "a failed schema");
+  for (const ok of [{ stop_reason: "tool_use" }, { stop_reason: "end_turn" }, { stop_reason: "refusal" }, {}, null, "x"]) {
+    assert(!missedSchema(ok), `not a schema failure: ${JSON.stringify(ok)}`);
+  }
 });
 
 Deno.test("adaptRequestForModel keeps Haiku 5.5 from thinking unless the caller chose to", () => {

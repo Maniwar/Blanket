@@ -256,13 +256,13 @@ rates, Dec 2026):
 | Haiku 4.x | 1 | 5 |
 | Sonnet 5.x | 2 | 10 |
 | Sonnet 4.x | 3 | 15 |
-| Opus 5.5 *(the prompt reviewer)* | 4 | 20 |
+| Opus 5.5 / 5.6 *(the prompt reviewer)* | 4 | 20 |
 | Opus 4.x / 5 | 5 | 25 |
 | Fable 5.2 | 8 | 40 |
 | anything unrecognised | 3 | 15 |
 
 The editor shows a row for every family the ledger has actually metered in
-the range, plus Haiku 5.5, Sonnet 5.x and Opus 5.5. Cache reads are priced at
+the range, plus Haiku 5.5, Sonnet 5.x and Opus 5.5 / 5.6. Cache reads are priced at
 10% of the input rate and cache writes at 125% — the standard prompt-caching
 shape; exact for Haiku 5.5, slightly high for the 5.x Sonnet / Opus / Fable
 cards, which read cache for less. Haiku 5.5 costs more above 100K input
