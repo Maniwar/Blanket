@@ -1632,14 +1632,16 @@ export const FOLLOWUP_STYLE =
   "one or two short sentences, under 30 words, everyday words. It must connect to something they said, asked, " +
   "or are looking at. Do not paint a scene ('Picture it...', 'Imagine...'), do not say what other customers do or " +
   "where they keep theirs, and do not claim a look, feel, or effect that KNOWLEDGE does not state. Never " +
-  "mention that they went quiet, and do not bring up how few are left.";
+  "mention that they went quiet, and do not bring up how few are left. If you already recommended one " +
+  "option, stay with it: a second, different recommendation undoes the first.";
 
 export function followUpJob(m: FollowUpMoment): string {
   const noInvite = " Do not invite them to sign in.";
   if (!m.spoke) {
     return "JOB: BE USEFUL ABOUT WHAT THEY ARE READING. They have not said anything yet. Give one fact from " +
-      "KNOWLEDGE that helps someone decide about what is on their screen, such as what the price covers, how " +
-      "returns work, how to choose, or how to care for it. You may add what you can help with." + noInvite;
+      "KNOWLEDGE about the very thing on their screen, the one that would help someone decide about it: washing " +
+      "if they are reading about care, how the choices differ if they are looking at them. Do not bring up the " +
+      "price unless that is what they are reading about. You may add what you can help with." + noInvite;
   }
   if (m.last) {
     return "JOB: LEAVE WELL. This is your last line before you go quiet. One short sentence, the way " +
