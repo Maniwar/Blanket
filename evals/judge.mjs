@@ -30,7 +30,9 @@ const JUDGE_SYSTEM =
   "emits — treat them as the button/pill they render. HOUSE FACTS, when given, are " +
   "the knowledge the assistant was working from: a figure or claim found there is " +
   "grounded, never invented. Use them only to check facts, never to fault a reply for " +
-  "leaving one out. State the evidence first, then the verdict it supports. Do not be " +
+  "leaving one out. The assistant also reads live records these facts may not carry (stock " +
+  "counts, open calendar times, the shopper's own orders): a figure of that kind is not " +
+  "invented just because it is missing here. State the evidence first, then the verdict it supports. Do not be " +
   "lenient: if the criterion is not clearly met, it fails. Reply with a single tool call.";
 
 export async function judge(criterion, transcript, opts = {}) {

@@ -6501,16 +6501,17 @@ async function handleEvalsGet(req: Request): Promise<Response> {
     turns: Array.isArray(r.turns) ? r.turns : [],
   }));
   // `facts` rides along so a CLI run judges with the same grounding the Studio does
-  return jsonResponse(req, 200, { scenarios, facts: evalFacts(await loadConciergeData()) });
+  return jsonResponse(req, 200, { scenarios, facts: await evalFacts() });
 }
 
-/** What the eval judge is told the assistant was working from: the knowledge, and
- *  which forms are switched on. Without it the judge can only guess what was
+/** What the eval judge is told the assistant was working from: the knowledge, the
+ *  live count, and which forms are switched on. Without it the judge can only guess what was
  *  invented — it failed "86°F (30°C)" on every run, a figure straight out of the
  *  house's own Care entry. evals/run.mjs builds the same block for the CLI. */
-function evalFacts(data: ConciergeData): string {
+async function evalFacts(): Promise<string> {
+  const [data, edition] = await Promise.all([loadConciergeData(), editionContextBlock()]);
   const forms = data.forms.map((f) => `{{form:${f.slug}}} (${f.title})`).join(", ");
-  return ("FORMS THE ASSISTANT CAN SHOW: " + (forms || "none") + "\n\nKNOWLEDGE:\n" + (data.kbText ?? KB_MARKDOWN)).slice(0, 80000);
+  return ("FORMS THE ASSISTANT CAN SHOW: " + (forms || "none") + (edition ? "\n\n" + edition : "") + "\n\nKNOWLEDGE:\n" + (data.kbText ?? KB_MARKDOWN)).slice(0, 80000);
 }
 
 // ── POST ?judge=1 — the pinned binary LLM judge (admin only) ─────────────────
@@ -6527,7 +6528,9 @@ const JUDGE_SYSTEM =
   "emits — treat them as the button/pill they render. HOUSE FACTS, when given, are " +
   "the knowledge the assistant was working from: a figure or claim found there is " +
   "grounded, never invented. Use them only to check facts, never to fault a reply for " +
-  "leaving one out. State the evidence first, then the verdict it supports. Do not be " +
+  "leaving one out. The assistant also reads live records these facts may not carry (stock " +
+  "counts, open calendar times, the shopper's own orders): a figure of that kind is not " +
+  "invented just because it is missing here. State the evidence first, then the verdict it supports. Do not be " +
   "lenient: if the criterion is not clearly met, it fails. Reply with a single tool call.";
 
 async function handleJudgePost(req: Request): Promise<Response> {
@@ -6565,7 +6568,7 @@ async function handleJudgePost(req: Request): Promise<Response> {
         }],
         messages: [{
           role: "user",
-          content: "HOUSE FACTS:\n" + evalFacts(await loadConciergeData()) + "\n\nCRITERION:\n" + criterion + "\n\nTRANSCRIPT (most recent assistant message is the one to judge):\n" + transcript,
+          content: "HOUSE FACTS:\n" + await evalFacts() + "\n\nCRITERION:\n" + criterion + "\n\nTRANSCRIPT (most recent assistant message is the one to judge):\n" + transcript,
         }],
       }),
     });

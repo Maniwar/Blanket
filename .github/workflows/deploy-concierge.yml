@@ -203,16 +203,9 @@ jobs:
           EVAL_ENDPOINT: https://${{ secrets.SUPABASE_PROJECT_REF }}.supabase.co/functions/v1/concierge
           EVAL_REPS: "1"
         run: |
-          # What the judge checks claims against: the live knowledge. Without it the
-          # judge calls real figures invented. No database access → the run falls
-          # back to the knowledge file in the repository.
+          # What the judge checks claims against. Without it, real figures look invented.
           export EVAL_FACTS_FILE="$RUNNER_TEMP/house-facts.md"
-          if [ -n "$SUPABASE_DB_URL" ]; then
-            command -v psql >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
-            psql "$SUPABASE_DB_URL" -t -A -c \
-              "select '## ' || title || E'\n' || content_md || E'\n' from public.concierge_kb where enabled order by sort_order;" \
-              > "$EVAL_FACTS_FILE" || echo "::warning::could not read the live knowledge; judging against the repository's copy"
-          fi
+          bash evals/house-facts.sh > "$EVAL_FACTS_FILE"
           node evals/run.mjs 2>&1 | tee eval-results.txt
           {
             echo "## Behavior evals (1 rep, advisory)"

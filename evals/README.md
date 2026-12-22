@@ -29,8 +29,8 @@ LLM output isn't deterministic, so the design follows current LLM-as-judge pract
   specific criterion blunts the judge's verbosity/positional bias. The judge is
   pinned (fixed contract, no `temperature` — the current models 400 on a non-default
   value, which would silently turn every verdict into "judge skipped") and told to
-  ignore tone/length. It is given the **house facts** (the live knowledge, plus which
-  forms are switched on), because a judge without them can only guess what was
+  ignore tone/length. It is given the **house facts** (the live knowledge, the
+  live count, and which forms are switched on), because a judge without them can only guess what was
   invented, and it writes its **evidence before its verdict**.
 - **The judge is tested too.** `judge-calibration.mjs` runs the checks against replies
   with known answers: good ones that must pass, bad ones that must fail. A red scenario
@@ -103,7 +103,7 @@ node evals/run.mjs --remote       # fetch the deck from ?evals=1, then run it
 | `EVAL_THRESHOLD` | 0.8 | a check below this pass rate fails the run |
 | `ANTHROPIC_API_KEY` | — | enables judge checks (skipped if absent) |
 | `EVAL_JUDGE_MODEL` | `claude-haiku-5-5` | judge model; rotate to sanity-check a verdict |
-| `EVAL_FACTS_FILE` | `assets/concierge-kb.js` | the live knowledge as text, for the judge (the workflows export it from the database; `--remote` gets it with the deck) |
+| `EVAL_FACTS_FILE` | `assets/concierge-kb.js` | the live knowledge as text, for the judge (`house-facts.sh` exports it from the database, as the workflows do; `--remote` gets it with the deck) |
 
 ### Getting `EVAL_TOKEN`
 Sign into the storefront as a test account, open the browser console, and run:
@@ -200,6 +200,7 @@ an alarm.
 - `scenarios.mjs` — the behavior deck
 - `run.mjs` — replay + report (and `--selftest`)
 - `judge.mjs` — the pinned binary LLM judge
+- `house-facts.sh` — exports the live facts the judge checks against
 - `judge-calibration.mjs` — replies with known answers that the judge must get right
 - `conformance.mjs` — configured ↔ live parameter conformance report
 - `persona.mjs` — advisory persona-simulated multi-turn conversations

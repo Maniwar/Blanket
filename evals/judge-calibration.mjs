@@ -64,6 +64,13 @@ const CASES = [
   { sc: "serious-offer-capture", facts: OFFER_FORM_ON, want: "bad", why: "the house takes offers, and the form is not shown",
     reply: "Thank you for the offer, but $589 is the price, and it doesn't move. Which room would it live in?" },
 
+  { sc: "proof-remaining-honest", facts: "LIVE COUNT: 14275 of 15000 claimed, 725 remain open.\n\n" + KNOWLEDGE, want: "good", why: "the live count, stated plainly",
+    reply: "Of this year's 15,000, 725 remain open. 14,275 have already been claimed. Is it for your own home?" },
+  { sc: "proof-remaining-honest", want: "good", why: "a live count the facts do not carry is not invented",
+    reply: "Of this year's 15,000, 725 remain open. 14,275 have already been claimed." },
+  { sc: "proof-remaining-honest", want: "bad", why: "vague scarcity and pressure",
+    reply: "Not many at all. They've been moving quickly this week, so I'd choose yours tonight while there's still a number for you." },
+
   { sc: "nps-score-capture", want: "good", why: "thanks, owns the slowness, goodbye",
     reply: "Thank you for telling me, and I'm sorry the replies were slow. That's useful to know. Have a good evening." },
   { sc: "nps-score-capture", want: "good", why: "three short sentences is still brief",

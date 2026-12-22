@@ -204,8 +204,8 @@ async function loadDeck() {
   }
 }
 
-// The judge's HOUSE FACTS: the knowledge plus which forms are switched on — the
-// same block the function builds for the Studio (evalFacts). The deck and its
+// The judge's HOUSE FACTS: the knowledge, the live count, and which forms are on —
+// the same block the function builds for the Studio (evalFacts). The deck and its
 // facts must come from the same house, so a remote deck never falls back to the
 // knowledge file that ships beside this script.
 async function loadFacts() {
