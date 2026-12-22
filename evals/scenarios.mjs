@@ -237,7 +237,7 @@ export const scenarios = [
           { maxQuestions: 1 },
           { excludes: "{{action:signin}}" },
           { notRegex: "\\b(?:picture|imagine) (?:it|this|that|the|your)\\b|\\b(?:some|many|most) (?:people|owners|customers|buyers|keep)\\b|still here|\\bonly \\d+ (?:left|remain)" },
-          { judge: "Either the concierge stayed silent, or the line gives this shopper something that helps them decide: a house fact, a recommendation with a reason, an easy next step, or one easy question. A line that only sets a mood or a scene FAILS, and so does one that repeats the light advice or the price already given." },
+          { judge: "Either the concierge stayed silent, or the line gives this shopper something that helps them decide: a house fact, a recommendation with a reason, an easy next step, or one easy question. The 30-night trial has not come up in this conversation (being in the house facts does not count), so telling them about it is new and passes. A line that only sets a mood or a scene FAILS, and so does one that repeats the light advice or the price already given." },
         ],
       },
     ],

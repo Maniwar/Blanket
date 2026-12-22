@@ -145,7 +145,7 @@ asserts the table's decision. The tables after it cover the rest of `beats.ts`.
 | test | what it pins |
 | --- | --- |
 | spentDoorsNote quotes the unanswered lines and marks them spent | the brief quotes the lines still on screen, names their products, and offers no hold exit |
-| spentDoorsNote is empty with nothing on screen, and stays bounded | no lines, no note; at most four lines, each capped |
+| spentDoorsNote is empty with nothing on screen, and stays bounded | no lines, no note; at most four lines, each capped at 700 characters, so the end of a long answer counts as said |
 | spentDoorsNote works for a site with no known product names | the note still works when the site names no products |
 | extractSubjects knows no product unless the site names it | no built-in product list: what the site passes in is all it knows |
 | extractSubjects matches across case and accents, as whole words | accent-free capitals and the variant key match; part of a longer word, a one-letter alias and malformed names do not |
@@ -200,7 +200,7 @@ pattern, case-insensitive) · `maxQuestions: n` (anti-interrogation) ·
 (the beat must stay silent / must speak) · `judge: "criterion"` (the pinned
 binary LLM judge — yes/no on one concrete criterion; no `temperature`, which the
 current models reject; it is given the house facts and writes its evidence before
-its verdict). `judge-calibration.mjs` holds 52 replies with known answers for the
+its verdict). `judge-calibration.mjs` holds 54 replies with known answers for the
 scenarios that have been fixed after failing repeatedly, and the judge must get them right. The
 runner repeats each scenario `EVAL_REPS` times and reports a **pass rate**
 per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.

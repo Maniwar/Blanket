@@ -385,8 +385,8 @@ same thing.
 
 `spentDoorsNote` (beats.ts) now marks them on check-in #2 and later when
 there is no cross-surface note. It quotes the concierge's own lines since the
-shopper last spoke (the last four, 160 characters each, widget tokens
-dropped) and says a new adjective or setting for the same thing is the same
+shopper last spoke (the last four, 700 characters each, widget tokens
+dropped; at 160, the later facts of a long answer came back as news) and says a new adjective or setting for the same thing is the same
 door. It names the different doors that may still be about it: care, what
 arrives with it, who makes it, delivery. It needs no product list, so it
 works on any stamped site.

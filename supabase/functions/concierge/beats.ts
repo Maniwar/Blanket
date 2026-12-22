@@ -168,9 +168,11 @@ export function spentDoorsNote(
   const lines = trailingRunLines
     .filter((l) => typeof l === "string" && l.trim())
     .slice(-4)
-    .map((l) => l.replace(/\{\{[^{}]*\}\}/g, "").replace(/\s+/g, " ").trim().slice(0, 160))
+    .map((l) => l.replace(/\{\{[^{}]*\}\}/g, "").replace(/\s+/g, " ").trim().slice(0, 700))
     .filter(Boolean);
   if (!lines.length) return "";
+  // 700, not a teaser: cut at 160, only the opening of a long answer counted as
+  // said, and the next follow-up handed its later facts back as news.
   const named = extractSubjects(lines, names);
   // No hold exit here, on purpose: the first version ended "…or hold", and
   // the drafter held 11 of 12 times while the coach had named a fresh door
@@ -181,7 +183,8 @@ export function spentDoorsNote(
   return " ALREADY SAID SINCE THEY LAST SPOKE — your own lines, still unanswered on their screen " +
     "(oldest first): " + lines.map((l, i) => `[${i + 1}] "${l}"`).join(" ") + ". Those doors are " +
     "used: do not describe, praise or place the same thing again — a new adjective or a new setting " +
-    "for it is the same door." + (named.length ? " (Named in those lines: " + named.join(", ") + ".)" : "") +
+    "for it is the same door. Every fact in them is told, the ones at the end of a long answer too: " +
+    "saying one again is not a follow-up." + (named.length ? " (Named in those lines: " + named.join(", ") + ".)" : "") +
     " This is not a reason to go quiet. " + (raised
       ? "What they asked about is still the subject: give a fact on it you have not given yet. Speak that one new line."
       : "This beat's job is a DIFFERENT door, and the same thing may " +
@@ -1668,7 +1671,7 @@ function stayWithThem(lastWords?: string): string {
   const words = (lastWords ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
   if (!raisedAPoint(words)) return "";
   return ` They last wrote: "${words}". That comes before any list above. Find the sentence in KNOWLEDGE that ` +
-    "answers it most directly and tell them that, if they have not heard it; otherwise another fact on that very " +
+    "answers it most directly and tell them that, unless your answer already did; then another fact on that very " +
     "point, or how they can find out for themselves. State it and end there: do not add what it leads to ('so it " +
     "will...', 'which means...') unless KNOWLEDGE says so, and do not offer to explain something else.";
 }

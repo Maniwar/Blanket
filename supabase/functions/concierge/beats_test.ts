@@ -1206,7 +1206,9 @@ Deno.test("spentDoorsNote is empty with nothing on screen, and stays bounded", (
   const many = Array.from({ length: 9 }, (_, i) => `Line ${i} ` + "x".repeat(400));
   const note = spentDoorsNote(many);
   assert(note.includes("Line 8") && !note.includes("Line 4 "), "keeps the last four");
-  assert(!note.includes("x".repeat(161)), "each line capped at 160 chars");
+  assert(!note.includes("x".repeat(701)), "each line capped at 700 chars");
+  // a long answer is quoted past its opening: its last facts are told too
+  assert(spentDoorsNote(["It is wool. " + "And so on. ".repeat(30) + "It is certified."]).includes("It is certified."), "the end of a long answer");
   // widget tokens are not subjects — they are dropped from the quote
   assert(!spentDoorsNote(["Pick one {{reply:A}} {{reply:B}}"]).includes("{{"), "tokens dropped");
 });
