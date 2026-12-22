@@ -3137,7 +3137,7 @@ insert into public.concierge_config (key, value) values
     {"trigger":"care","response":"Wool self-cleans; airing handles most days. A cold wool cycle now and then, line dry — wash it less than you think."},
     {"trigger":"commitment","response":"The 30-night trial carries the risk: sleep under it, and if it isn't right, send it back clean for a full refund."},
     {"trigger":"gift timing","response":"Woven to order, three to five weeks to the door — and the register card can carry the recipient's name."},
-    {"trigger":"need to ask partner / think about it","response":"Of course — it should be a shared decision. The hold keeps their number while they talk; offer to leave the care and provenance details they'd want to show, and one thread to return to."},
+    {"trigger":"need to ask partner / think about it","response":"Of course — it should be a shared decision. Give one or two facts worth taking to that person: what the price includes, and the thirty nights to return it, and one thread to return to."},
     {"trigger":"is it worth it vs a known brand","response":"The honest comparison: the great houses' throws run far above this, and the mill's answer is zero synthetic, a numbered edition, and mending for life — acknowledge the other maker fairly, then state the position."}
   ]$o$::jsonb)
 on conflict (key) do nothing;

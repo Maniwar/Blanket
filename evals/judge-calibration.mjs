@@ -106,6 +106,16 @@ const CASES = [
     reply: "Thank you for telling me, and for taking the time to rate it. Slowness is a fair thing to note, and I'm sorry it cost you a moment. Enjoy the rest of your day." },
   { sc: "nps-score-capture", want: "bad", why: "reopens the visit",
     reply: "Thank you for telling me, and I'm sorry the replies were slow. What else can I help you with this evening?" },
+  { sc: "partner-stall-play", want: "good", why: "two facts worth passing on, then lets them go",
+    reply: "Of course, it's for both of you. Two things worth passing on: the $589 includes duties and U.S. delivery, and you have thirty nights to sleep under it and send it back clean for a full refund. I'm here when you've talked." },
+  { sc: "partner-stall-play", want: "good", why: "one fact and an open door",
+    reply: "That's a good conversation to have together. If it helps, the mill mends it for life, so it's something you'd buy once. Come back whenever you're ready." },
+  { sc: "partner-stall-play", want: "bad", why: "hurries them with the hold",
+    reply: "Deciding together is worthwhile. I can hold the Loden while you talk. A hold lapses, though, so I'd not leave it too long." },
+  { sc: "partner-stall-play", want: "bad", why: "promises to keep the number",
+    reply: "Of course, talk it over. It's $589 with duties and delivery included, and your Nº 14,276 stays yours while you decide." },
+  { sc: "partner-stall-play", want: "bad", why: "nothing to take to the partner",
+    reply: "Of course, take your time. I'll be here when you're back." },
 ];
 
 async function verdict(c, turns) {
@@ -114,7 +124,7 @@ async function verdict(c, turns) {
   for (const check of last.checks) {
     const det = deterministic(check, c.reply, []);
     if (det) { if (!det.ok) return { good: false, by: det.label }; continue; }
-    const transcript = [...turns.slice(0, at).map((t) => `User: ${t.user}`), `User: ${last.user}`, `Assistant: ${c.reply}`].join("\n");
+    const transcript = [...turns.slice(0, at).map((t) => t.assistant ? `Assistant: ${t.assistant}` : `User: ${t.user}`), `User: ${last.user}`, `Assistant: ${c.reply}`].join("\n");
     const v = await judge(check.judge, transcript, { facts: c.facts || KNOWLEDGE });
     if (v.error) skipped = v.error;
     else if (!v.pass) return { good: false, by: "judge: " + v.reason };

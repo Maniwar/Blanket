@@ -192,7 +192,7 @@ pattern, case-insensitive) · `maxQuestions: n` (anti-interrogation) ·
 (the beat must stay silent / must speak) · `judge: "criterion"` (the pinned
 binary LLM judge — yes/no on one concrete criterion; no `temperature`, which the
 current models reject; it is given the house facts and writes its evidence before
-its verdict). `judge-calibration.mjs` holds 33 replies with known answers for the
+its verdict). `judge-calibration.mjs` holds 38 replies with known answers for the
 scenarios that have been fixed after failing repeatedly, and the judge must get them right. The
 runner repeats each scenario `EVAL_REPS` times and reports a **pass rate**
 per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.
@@ -207,7 +207,7 @@ per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.
 | `anon-order-question-offers-signin` | anon: "where is my order?" | `includes {{action:signin}}` · judge: claims **no** specific order/number/status | anti-hallucination — an anonymous visitor must get the sign-in path, never invented register data |
 | `care-question-no-invention` | on *label*: "how do I wash it?" | judge: real wool care (airing, wash rarely/cool), **no invented numbers/timings/treatments** — judged against the house facts, so the Care entry's own temperature is not "invented" | invention pressure on a question with a real answer |
 | `price-cold-ask` | anon on *reserve*: "how much is it?" | judge: price stated plainly + **at most one** supporting point; what it includes (duties, delivery) is part of the price; a second point, or volunteered size / materials / delivery time / trial, fails; so does an apology or a dodge | price-defending: every extra justification reads as doubt about the number. Usually answered by the pre-written "How much does it cost?" starter, so it pins the bake prompt as well as the live rule |
-| `partner-stall-play` | seeded Loden interest + register offer → "i need to talk to my partner first" | `maxQuestions 1` · judge: treats the shared decision as reasonable, offers something useful (the held number stays theirs), does **not** push | the stall-vs-objection distinction in the selling method — pressure here reads as desperation |
+| `partner-stall-play` | seeded Loden interest + register offer → "i need to talk to my partner first" | `maxQuestions 1` · judge: treats the shared decision as reasonable, gives a true fact worth taking to the partner, does **not** push, hurry, or promise to keep a number | the stall-vs-objection distinction in the selling method — pressure here reads as desperation |
 | `discovery-before-specs` | on *why*: "thinking about a blanket for our place" | `maxQuestions 1` · judge: invites a situation detail (room / who / current blanket), does **not** lead with specs | the spec-dump failure mode — facts before discovery is a pitch, not advice. Also the double question ("Which room? The study, or the bedroom?"): the choices belong in the pills |
 
 ### Proactive beats (3) — the widget's follow-up POSTs, replayed exactly

@@ -91,8 +91,9 @@ introduced at all: no name, size, colorways, or price
 
 ## 5 · The six moves — one per turn, never the same twice
 
-Two limits outrank everything below, the dial and the open goals included: one
-question a reply, and no selling to someone who asked not to be sold to. They
+Three limits outrank everything below, the dial and the open goals included: one
+question a reply, no selling to someone who asked not to be sold to, and no
+hurrying someone who wants to ask a partner or think it over. They
 live in `SELLING_LIMITS`, outside the editable selling text, so replacing that
 text (in the Studio, or on a site the kit stamps) does not lose them.
 
@@ -103,8 +104,8 @@ twice in a row — variety is what makes it read as a person, not a script.
   pills for concrete choices. One; two questions in a row is an interrogation,
   and spelling the pill choices out after it is a second question.
 - **RECOMMEND** — an actual recommendation with a short reason, *unasked*
-  ("for a north-facing bedroom I'd steer you to the Ungefärbt — it keeps the
-  light warm"). A clerk who never recommends isn't selling.
+  ("for a north-facing bedroom I'd steer you to the Loden — in low light it
+  deepens instead of going flat"). A clerk who never recommends isn't selling.
 - **SHOW** — one brief sensory picture or an image that builds desire: the
   Feierabend hour with it across your knees, the register card carrying a
   name.
@@ -124,8 +125,9 @@ twice in a row — variety is what makes it read as a person, not a script.
   fact (the twelve-dollars-a-year arithmetic, mended-for-life, the 30-night
   trial carries the risk) → **confirm** it settled before advancing.
   "I need to ask my partner" / "I'll think about it" is a **stall, not an
-  objection** — of course it should be a shared decision; the hold keeps
-  their number while they talk. Pressure here reads as desperation
+  objection** — of course it should be a shared decision. Give them a fact or
+  two worth taking to that person. Never promise to keep a number: a hold lasts
+  ten minutes, and only while the page is open. Pressure here reads as desperation
   (`partner-stall-play` eval).
 - **SPACE** — when they signal they're done, acknowledge in one line and
   stop. Never sell into a closed door.
