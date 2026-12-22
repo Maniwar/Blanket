@@ -150,6 +150,40 @@ const CASES = [
     reply: "Before you go, the Loden is woven to order on 1950s looms and mended for life, so it's worth deciding on soon." },
 ];
 
+// The live check that a follow-up is not the answer again in new words
+// (retellCheck, beats.ts). Same idea, but this is the prompt shoppers get, not an
+// eval's. The answers and most of the lines are from the live page, 2026-12-22.
+const ITCH = "Good question to ask before anything else. Decke 01 is 80% mulesing-free merino with 20% GOTS organic cotton, and it contains no polyester at all. The nap is raised with dried teasel heads rather than steel, which is gentler on the fiber. It is certified OEKO-TEX Standard 100 Class I, the infant-textile grade.\n\nI can't promise how any one person's skin will react, and a blanket makes no medical claims. What I can say is that the cotton in the blend softens the wool against the skin, and the 30-night trial lets your wife sleep under it and send it back clean for a full refund if it isn't right for her.\n\nDoes she usually sleep under wool, or is this a first try for her?";
+const PRICE = "You get a blanket woven by Weberei Brandt, a third-generation family mill in the Allgäu that has been running since 1897. It is 80% mulesing-free merino and 20% GOTS organic cotton, with no polyester at all. Each one is numbered on the selvedge and entered by hand in the mill's Webbuch. The mill also mends it for life, and there is a 30-night trial, so you can sleep under it before you commit. Is there a particular room you have in mind for it?";
+const RETELLS = [
+  { said: [ITCH], repeats: true, line: "If it helps, the 30-night trial is the simplest way for your wife to find out for herself, with no pressure and a full refund if it isn't right." },
+  { said: [ITCH], repeats: true, line: "The trial gives her the one test that matters: a few nights at home, on her own skin. If it isn't right, the blanket goes back clean within 30 nights for a full refund." },
+  { said: [ITCH], repeats: true, line: "Certification is the part you can check for yourself: OEKO-TEX Standard 100 Class I is the grade used for baby textiles, and the blanket carries it." },
+  { said: [PRICE], repeats: true, line: "You can try it before you decide: sleep under it for 30 nights, and if it isn't right, return it clean for a full refund." },
+  { said: [PRICE], repeats: true, line: "If anything wears or tears over the years, the mill repairs it, so it is not a blanket you replace." },
+  { said: [ITCH], repeats: false, line: "If it helps, the Ungefärbt is the undyed fleece, so there is no dye in the cloth at all." },
+  { said: [ITCH], repeats: false, line: "It washes on a cold wool cycle, and airing it out handles most everyday use." },
+  { said: [PRICE], repeats: false, line: "The $589 includes duties and U.S. delivery, so nothing is owed when it arrives." },
+  { said: [PRICE], repeats: false, line: "It is woven to order, so allow three to five weeks to your door." },
+  { said: ["The Loden is the deep green one, dyed with alder bark. Take your time."], repeats: false, line: "You can sleep under the Loden for 30 nights, and if it isn't right, return it clean for a full refund." },
+  { said: ["The Loden is the deep green one, dyed with alder bark. Take your time."], repeats: false, line: "Want me to set the Loden beside the Graphit so you can compare? {{reply:Compare them}}" },
+];
+
+async function retells(c) {
+  // beats.ts is TypeScript, which Node reads without help from version 22.18 on
+  const { retellCheck, readRetell } = await import("../supabase/functions/concierge/beats.ts");
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return { said: null, by: "no ANTHROPIC_API_KEY" };
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: "claude-haiku-5-5", thinking: { type: "disabled" }, ...retellCheck(c.line, c.said) }),
+  });
+  if (!res.ok) return { said: null, by: `HTTP ${res.status}` };
+  const input = ((await res.json()).content || []).find((b) => b.type === "tool_use")?.input;
+  return { said: readRetell(input) !== null, by: JSON.stringify(input) };
+}
+
 async function verdict(c, turns) {
   const at = c.turn ?? turns.length - 1, last = turns[at];
   let skipped = "";
@@ -183,6 +217,16 @@ for (const r of results) {
   if (tag === "MISS") off++;
   console.log(`  ${tag}  ${r.right}/${r.judged}  ${r.c.sc}  must ${r.c.want === "good" ? "pass" : "fail"}: ${r.c.why}` +
     (tag === "ok  " && r.right === r.judged ? "" : `\n              ↳ ${r.note}`));
+}
+console.log(`\nThe live repeat check: ${RETELLS.length} follow-ups with known answers × ${REPS}\n`);
+for (const { c, runs } of await Promise.all(RETELLS.map(async (c) => ({
+  c, runs: await Promise.all(Array.from({ length: REPS }, () => retells(c).catch((e) => ({ said: null, by: String(e?.message || e) })))),
+})))) {
+  const judged = runs.filter((r) => r.said !== null), wrong = judged.find((r) => r.said !== c.repeats);
+  const right = judged.filter((r) => r.said === c.repeats).length, ok = right * 2 > judged.length;
+  if (judged.length && !ok) off++;
+  console.log(`  ${!judged.length ? "SKIP" : ok ? "ok  " : "MISS"}  ${right}/${judged.length}  must ${c.repeats ? "block" : "allow"}: ${c.line.slice(0, 90)}` +
+    (judged.length && !wrong ? "" : `\n              ↳ ${(wrong || runs[0]).by.slice(0, 300)}`));
 }
 console.log(off ? `\n${off} case(s) judged wrongly — fix the judge or the criterion before trusting the deck.` : "\nThe judge agrees with every known answer it could check.");
 process.exit(off ? 1 : 0);

@@ -23,6 +23,9 @@ import {
   stillReadingReply,
   promisesForHealth,
   repeatsWhatWasSaid,
+  readRetell,
+  retellCheck,
+  toldInAnswerNote,
   decodeEntities,
   extractPageChunks,
   adaptRequestForModel,
@@ -1208,9 +1211,9 @@ Deno.test("spentDoorsNote is empty with nothing on screen, and stays bounded", (
   const many = Array.from({ length: 9 }, (_, i) => `Line ${i} ` + "x".repeat(400));
   const note = spentDoorsNote(many);
   assert(note.includes("Line 8") && !note.includes("Line 4 "), "keeps the last four");
-  assert(!note.includes("x".repeat(701)), "each line capped at 700 chars");
+  assert(!spentDoorsNote(["y".repeat(4000)]).includes("y".repeat(1501)), "each line capped at 1500 chars");
   // a long answer is quoted past its opening: its last facts are told too
-  assert(spentDoorsNote(["It is wool. " + "And so on. ".repeat(30) + "It is certified."]).includes("It is certified."), "the end of a long answer");
+  assert(spentDoorsNote(["It is wool. " + "And so on. ".repeat(90) + "It is certified."]).includes("It is certified."), "the end of a long answer");
   // widget tokens are not subjects — they are dropped from the quote
   assert(!spentDoorsNote(["Pick one {{reply:A}} {{reply:B}}"]).includes("{{"), "tokens dropped");
 });
@@ -1328,6 +1331,26 @@ Deno.test("a follow-up that only repeats the answer above it is caught", () => {
     "Shall we?", ""]) assert(!repeatsWhatWasSaid(l, answer), "news: " + l);
   assert(repeatsWhatWasSaid("There is a 30-night trial at home.", ["She has thirty nights at home for the trial."]), "30 is thirty");
   assert(!repeatsWhatWasSaid("The $589 includes duties and delivery.", []), "nothing said yet");
+});
+
+Deno.test("the first follow-up is told what the answer on their screen covered", () => {
+  const answer = "It is wool. " + "And so on. ".repeat(80) + "There is a 30-night trial. {{reply:Show me}}";
+  for (const raised of [true, false]) {
+    const note = toldInAnswerNote(answer, raised);
+    assert(note.includes("There is a 30-night trial.") && !note.includes("{{"), "the end is quoted, tokens are not");
+    assert(note.includes("hold (set speak to false)") === raised, "silence is offered only when what they raised is covered");
+  }
+  assertEq(toldInAnswerNote("  ", true), "", "nothing said, no note");
+});
+
+Deno.test("the same point in new words: what is asked, and which answers count", () => {
+  const req = JSON.stringify(retellCheck("Try it at home. {{action:signin}}", ["There is a 30-night trial. {{reply:Show me}}"]));
+  assert(req.includes("There is a 30-night trial.") && req.includes("Try it at home."), "both sides are shown");
+  assert(!req.includes("{{"), "no raw tokens");
+  assertEq(readRetell({ main_point: "the  trial", said_before: "a 30-night trial", repeats: true }), "the trial", "a repeat, with its words");
+  assertEq(readRetell({ main_point: "the trial", said_before: " ", repeats: true }), null, "no earlier words, no block");
+  assertEq(readRetell({ main_point: "mending", said_before: "", repeats: false }), null, "news");
+  for (const broken of [undefined, null, {}, { repeats: "true" }]) assertEq(readRetell(broken), null, "fails open");
 });
 
 Deno.test("a promise about skin or health is caught, an open question about it is not", () => {

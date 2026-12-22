@@ -82,6 +82,10 @@ import {
   stillReadingReply,
   promisesForHealth,
   repeatsWhatWasSaid,
+  REPEAT_VETO,
+  readRetell,
+  retellCheck,
+  toldInAnswerNote,
   followUpJob,
 } from "./beats.ts";
 
@@ -4729,6 +4733,29 @@ function authorizedFactsForJudge(kbText: string | null | undefined): string {
     "is invented):\n" + body;
 }
 
+/** The point a follow-up tells them a second time, or null. Runs beside the judge,
+ *  so it adds no wait, and fails open like the judge. */
+async function pointAlreadyTold(
+  apiKey: string, line: string, said: string[], usage?: { sessionKey?: string | null },
+): Promise<string | null> {
+  if (!said.some((l) => l.trim())) return null;
+  try {
+    const res = await llmFetch("judge", {
+      method: "POST",
+      headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      signal: AbortSignal.timeout(4000),
+      body: JSON.stringify({ model: BEAT_JUDGE_MODEL, ...retellCheck(line, said) }),
+    }, usage);
+    if (!res.ok) return null;
+    // deno-lint-ignore no-explicit-any
+    const j = await res.json() as any;
+    // deno-lint-ignore no-explicit-any
+    return readRetell((j.content || []).find((b: any) => b.type === "tool_use" && b.name === "compare")?.input);
+  } catch {
+    return null;
+  }
+}
+
 async function judgeBeatLine(
   apiKey: string,
   line: string,
@@ -7488,6 +7515,8 @@ async function handleChatPost(req: Request): Promise<Response> {
   let beatAudit: Record<string, unknown> | null = null;
   // what a follow-up must not simply say again (empty for a goodbye, an opener)
   let alreadyTold: string[] = [];
+  // the action table's own business (a blocked order, say) may need saying twice
+  let mustBeNews = false;
   if (isNudge) {
     const secs = typeof nudge!.seconds === "number" ? Math.round(nudge!.seconds) : 40;
     const cnt = typeof nudge!.count === "number" ? nudge!.count : 1;
@@ -7536,6 +7565,8 @@ async function handleChatPost(req: Request): Promise<Response> {
     const raised = raisedAPoint(lastWords);
     const spentNote = !goodbye && !crossNote && cnt >= 2
       ? spentDoorsNote(trailingRun.map((m) => typeof m.content === "string" ? m.content : ""), SUBJECT_NAMES, raised)
+      : spoke && !goodbye && cnt <= 1
+      ? toldInAnswerNote(alreadyTold.join(" "), raised)
       : "";
     // The Sales Ledger decides this beat's action — numbers, not guessing.
     // Signed-out or any failure → null → the prompt's own judgment applies.
@@ -7731,6 +7762,7 @@ async function handleChatPost(req: Request): Promise<Response> {
     // One job a follow-up (beats.ts followUpJob). When the action table chose the
     // subject, that is the job, and only the way it reads is added.
     const tableChose = !!beatDecision && beatDecision.action !== "HOLD";
+    mustBeNews = !tableChose;
     // The table held and this isn't the live-exchange beat: the hold stands alone,
     // with no job beside it inviting the model to speak.
     const tableHolds = beatDecision?.action === "HOLD" && !hotExchange;
@@ -7743,7 +7775,8 @@ async function handleChatPost(req: Request): Promise<Response> {
       (!substanceGate
         ? " Speak on this beat; do not hold."
         : cnt <= 1 || lastFollowUp
-        ? " Speak, unless they have clearly ended the conversation or asked for time."
+        ? " Speak, unless they have clearly ended the conversation or asked for time" +
+          (raised && !lastFollowUp ? ", or your answer left nothing to add on what they raised." : ".")
         : " If nothing you could honestly say does this job, hold (set speak to false): silence is better than filler.");
     // If the team left a one-time HOUSE INSTRUCTION for this patron, a proactive
     // beat is a natural moment to honour it (you have no tools here, so weave it
@@ -8233,7 +8266,10 @@ async function handleChatPost(req: Request): Promise<Response> {
               `concierge_actions?select=payload&action=eq.beat_veto&conversation_id=eq.${cidV}&order=created_at.desc&limit=3`)
             : Promise.resolve(null),
           pgSelect<{ payload: VetoPayload }>(
-            `concierge_actions?select=payload&action=eq.beat_veto&payload->>kind=eq.${vetoKind}&order=created_at.desc&limit=3`),
+            `concierge_actions?select=payload&action=eq.beat_veto&payload->>kind=eq.${vetoKind}&order=created_at.desc&limit=10`)
+            // a repeat was wrong only for whoever had already heard it: shown to
+            // everyone, it would teach the writer never to mention the trial
+            .then((rows) => rows && rows.filter((r) => !(r.payload?.reason || "").startsWith(REPEAT_VETO)).slice(0, 3)),
         ])).catch(() => [null, null] as const);
         const judgeGroundingP = judgeGroundingFacts(customer).catch(() => "");
         // The sales-strategist coach: a second brain that briefs the draft BEFORE
@@ -8271,19 +8307,20 @@ async function handleChatPost(req: Request): Promise<Response> {
           const [mine, house] = await vetoRowsP;
           const seenV = new Set<string>();
           const rowsV: { l: string; why: string }[] = [];
-          for (const r of [...(mine || []), ...(house || [])]) {
-            const p = r.payload || {};
+          for (const [n, r] of [...(mine || []), ...(house || [])].entries()) {
+            const p = r.payload || {}, elsewhere = n >= (mine || []).length;
             // Surface BOTH the vetoed line and — critically — the ORIGINAL
             // invented claim (first_line), which a redraft otherwise buries;
             // that's how the same "I called you Thursday" got re-drafted 11×.
             const cands = [
-              { l: (p.line || "").toString(), why: (p.reason || "").toString() },
-              { l: (p.first_line || "").toString(), why: (p.first_reason || p.reason || "").toString() },
+              { l: (p.line || "").toString(), why: (p.reason || "").toString(), elsewhere },
+              { l: (p.first_line || "").toString(), why: (p.first_reason || p.reason || "").toString(), elsewhere },
             ];
             for (const c of cands) {
               // the retired rule that vetoed renderable widget tokens must not
               // keep teaching the drafter to fear its own buttons
               if (/^pre-filter: template\/action token/.test(c.why)) continue;
+              if (c.elsewhere && c.why.startsWith(REPEAT_VETO)) continue;
               if (!c.l || seenV.has(c.l)) continue;
               seenV.add(c.l); rowsV.push(c);
             }
@@ -8429,11 +8466,17 @@ async function handleChatPost(req: Request): Promise<Response> {
               const beatFacts = [editionCtx, bookingCtx, houseNotesJ, recentTurnsForJudge(validated.messages)]
                 .filter((s) => s && String(s).trim()).join("\n\n").slice(0, 3000);
               const jvotes = judgeVoteCount(jconf);
-              const judged = async (l: string): Promise<{ veto: boolean; reason: string; floored?: string }> =>
-                repeatsWhatWasSaid(l, alreadyTold)
-                  ? { veto: true, reason: "pre-filter: tells them only what your lines above already said; give a fact that is not in them, or hold" }
-                  : await judgeBeatLine(apiKey, l, jk, rules, recentU, beatFacts, floor, jvotes,
-                    { sessionKey: validated.sessionKey });
+              const judged = async (l: string): Promise<{ veto: boolean; reason: string; floored?: string }> => {
+                const repeat = (point: string) =>
+                  ({ veto: true, reason: `${REPEAT_VETO} ("${point}"); say something your lines above leave out, or hold` });
+                if (repeatsWhatWasSaid(l, alreadyTold)) return repeat("the same words");
+                const usage = { sessionKey: validated.sessionKey };
+                const [v, told] = await Promise.all([
+                  judgeBeatLine(apiKey, l, jk, rules, recentU, beatFacts, floor, jvotes, usage),
+                  mustBeNews ? pointAlreadyTold(apiKey, l, alreadyTold, usage) : null,
+                ]);
+                return told && !v.veto ? repeat(told) : v;
+              };
               const v = await judged(text);
               if (v.floored && beatAudit) {
                 // the judge WOULD have blocked this, but the merchant's floor

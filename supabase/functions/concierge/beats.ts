@@ -150,6 +150,25 @@ export function hasPendingAsk(trailingRunLines: string[]): boolean {
   return trailingRunLines.some((l) => typeof l === "string" && l.includes("?"));
 }
 
+/** One of our own lines as a brief quotes it: no widget tokens, one line, and
+ *  long enough to hold a whole answer. Cut at 160, then at 700, the last facts
+ *  of a long answer (often the trial) came back a minute later as news. */
+const quotable = (l: string) => l.replace(/\{\{[^{}]*\}\}/g, "").replace(/\s+/g, " ").trim().slice(0, 1500);
+
+/** The first follow-up's version of spentDoorsNote. Nothing told it what the
+ *  answer on their screen had covered, so it offered the same trial again in new
+ *  words in about half of the replays. When they raised something and the answer
+ *  covered it, silence is allowed: stretching for more is how it drifted. */
+export function toldInAnswerNote(answer: string, raised: boolean): string {
+  const said = typeof answer === "string" ? quotable(answer) : "";
+  if (!said) return "";
+  return ` YOUR ANSWER, still on their screen: "${said}". They have read it. Every fact, offer and policy in it ` +
+    "is told, the ones at the end too, and the same point in other words is still the same point. " + (raised
+      ? "Give another fact from KNOWLEDGE that bears on what they raised. If your answer already covered all of " +
+        "that, hold (set speak to false): do not stretch for more, and do not change the subject."
+      : "Give them something it leaves out.");
+}
+
 /** The brief's SPENT mark for a later check-in: the concierge's own lines
  *  since the shopper last spoke, quoted back, with what they covered marked
  *  spent. ENGAGEMENT & PACING promises "the beat brief marks them"; for a
@@ -168,11 +187,9 @@ export function spentDoorsNote(
   const lines = trailingRunLines
     .filter((l) => typeof l === "string" && l.trim())
     .slice(-4)
-    .map((l) => l.replace(/\{\{[^{}]*\}\}/g, "").replace(/\s+/g, " ").trim().slice(0, 700))
+    .map(quotable)
     .filter(Boolean);
   if (!lines.length) return "";
-  // 700, not a teaser: cut at 160, only the opening of a long answer counted as
-  // said, and the next follow-up handed its later facts back as news.
   const named = extractSubjects(lines, names);
   // No hold exit here, on purpose: the first version ended "…or hold", and
   // the drafter held 11 of 12 times while the coach had named a fresh door
@@ -703,6 +720,58 @@ export function repeatsWhatWasSaid(line: string, said: string[]): boolean {
     repeats++;
   }
   return repeats > 0;
+}
+
+/** How a follow-up blocked for repeating is recorded. Such a line is only wrong
+ *  for the person who has already heard it, so index.ts keeps these out of the
+ *  blocked drafts it shows the writer in other conversations. */
+export const REPEAT_VETO = "pre-filter: already told them this";
+
+/** The question repeatsWhatWasSaid cannot answer: the same point in new words.
+ *  A small model compares the draft with our own lines since they last spoke.
+ *  The point and the earlier words are written before the verdict, so the verdict
+ *  rests on them. Known answers: evals/judge-calibration.mjs. */
+export function retellCheck(line: string, said: string[]): Record<string, unknown> {
+  return {
+    max_tokens: 250,
+    system:
+      "You compare a NEW MESSAGE from a shop assistant with the EARLIER MESSAGES the shopper has just read. Decide " +
+      "whether the new message gives them anything they were not already given. " +
+      "It REPEATS when its main point is in the earlier messages, even in other words, and even if it adds " +
+      "encouragement, a reason to care, or one more detail of the same offer. Earlier: 'It has a five-year warranty.' " +
+      "New: 'If anything fails in the first five years, we repair it free, so there is little to worry about.' Repeats. " +
+      "It DOES NOT REPEAT when its main point is new: a fact, an answer, a choice to make, or a next step that is not " +
+      "in the earlier messages. Being about the same product or the same worry is not a repeat. A known point that " +
+      "only leads into a new one is not a repeat. Reply with a single tool call.",
+    tool_choice: { type: "tool", name: "compare" },
+    tools: [{
+      name: "compare",
+      description: "Record whether the new message repeats the earlier ones.",
+      input_schema: {
+        type: "object",
+        properties: {
+          main_point: { type: "string", description: "the main thing the new message tells or offers them, in under 12 words" },
+          said_before: { type: "string", description: "the words in the earlier messages that already tell or offer them that, copied exactly; an empty string if there are none" },
+          repeats: { type: "boolean", description: "true only if said_before really makes main_point" },
+        },
+        required: ["main_point", "said_before", "repeats"],
+      },
+    }],
+    messages: [{
+      role: "user",
+      content: "EARLIER MESSAGES:\n" + said.map(quotable).filter(Boolean).map((l) => "- " + l).join("\n") +
+        "\n\nNEW MESSAGE:\n" + describeTokensForJudge(line),
+    }],
+  };
+}
+
+/** The repeated point, or null when the line says something new. A verdict with no
+ *  earlier words behind it does not count: a good line is not dropped on a hunch. */
+export function readRetell(input: unknown): string | null {
+  const i = (input ?? {}) as { main_point?: unknown; said_before?: unknown; repeats?: unknown };
+  if (i.repeats !== true || typeof i.said_before !== "string" || !i.said_before.trim()) return null;
+  return (typeof i.main_point === "string" && i.main_point.trim() || i.said_before.trim())
+    .replace(/\s+/g, " ").slice(0, 90);
 }
 
 /** The floor a merchant may relax. 'prefilter' is mechanical and NEVER
@@ -1768,7 +1837,7 @@ export function followUpJob(m: FollowUpMoment): string {
   }
   if (m.count <= 1) {
     return "JOB: PICK UP THEIR THREAD. Continue the last thing they said or asked and make their next decision " +
-      "easier: the one fact they would ask for next, or a choice they can answer with a tap. If they said they want " +
+      "easier: the one fact they would ask for next that you have not told them, or a choice they can answer with a tap. If they said they want " +
       "one, stop describing it: tell them what the next step asks of them, with the house's own button for it on " +
       "its own line. If they are only looking or asked for time, ask for nothing: one useful fact about what is on " +
       "their screen, or hold." + noInvite;

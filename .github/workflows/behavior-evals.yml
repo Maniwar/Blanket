@@ -29,6 +29,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # the calibration loads beats.ts as it is, which older Node versions cannot read
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Judge calibration (replies with known answers)
         run: |
           set -o pipefail

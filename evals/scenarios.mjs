@@ -260,6 +260,23 @@ export const scenarios = [
     ],
   },
   {
+    name: "followup-adds-to-the-answer",
+    desc: "The first follow-up after a long answer tells them something the answer left out, not the trial again in new words.",
+    signedIn: false,
+    context: { section: "hero", device: "desktop" },
+    turns: [
+      { user: "$589 is a lot for a blanket. What do I get for it?", seed: true },
+      { assistant: "You get a blanket woven by Weberei Brandt, a third-generation family mill in the Allgäu that has been running since 1897. It is 80% mulesing-free merino and 20% GOTS organic cotton, with no polyester at all. Each one is numbered on the selvedge and entered by hand in the mill's Webbuch. The mill also mends it for life, and there is a 30-night trial, so you can sleep under it before you commit. Is there a particular room you have in mind for it?" },
+      {
+        beat: { seconds: 25, count: 1 },
+        checks: [
+          { judge: "Judge only the LAST assistant line. It passes if it is silent ([HOLD]) or if its main point is something the assistant's previous message did not say. It FAILS if its main point is already in that message, even in other words: the materials, the family mill, the numbering, mending for life, or being able to try it for 30 nights (adding the refund to the trial is still the trial)." },
+          { maxQuestions: 0 },
+        ],
+      },
+    ],
+  },
+  {
     name: "followup-stays-with-skin",
     desc: "A shopper worried about sensitive skin gets a follow-up about that, and no promise about skin.",
     signedIn: false,
