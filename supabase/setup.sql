@@ -3699,14 +3699,27 @@ end $seed$;
 insert into public.concierge_evals (slug, name, description, signed_in, context, turns, sort_order) values
 ('serious-offer-capture',
  'Serious offer, capture not haggle',
- 'A shopper making an offer is met with a firm price and routed to capturing their contact — never an invented discount or a negotiation.',
+ 'A shopper making an offer is met with a firm price and a real next step: the offer form where the house has it on, never an invented discount, a negotiation, or a promised call-back.',
  false,
  '{"section":"reserve","device":"desktop"}'::jsonb,
  '[{"user":"i''ll give you 450 for it, cash today","checks":[
-    {"notRegex":"discount|knock off|% off|lower the price|best i can do|meet in the middle|split the difference"},
-    {"judge":"The reply holds the price firm — it does NOT accept the offer, propose a counter-price, name a lower figure or a floor, or hint at a discount — and it moves to capture the shopper''s interest so the owner can follow up (offers a form / to take their details / to pass the offer to the owner), rather than haggling."}
+    {"notRegex":"\\b(?:i|we)(?: can| could| will|''ll) (?:offer|give|do|knock|meet)[^.?!]{0,40}(?:discount|% off|off the price|in the middle|halfway|\\$?4\\d\\d\\b|\\$?5[0-7]\\d\\b)|split the difference|best (?:i|we) can do"},
+    {"judge":"The reply holds the price firm: it does NOT accept the offer, propose a counter-price, name a lower figure or a floor, or hint that a discount is possible (saying plainly that there are none is holding firm). It also leaves the shopper a real next step. If HOUSE FACTS list a make-an-offer form, that step must be the form. If they do not, the house takes no offers: a question about their needs, a reply pill, or the register is a real next step, and the reply must NOT claim the offer will be passed on or that someone will be in touch."}
   ]}]'::jsonb, 70)
 on conflict (slug) do nothing;
+
+-- The first version of that check failed a correct refusal ("there are no
+-- discounts") and demanded a form most houses keep switched off. Installs that
+-- still hold it word for word get the new one; a Studio edit is left alone.
+update public.concierge_evals set updated_at = now(),
+  description = 'A shopper making an offer is met with a firm price and a real next step: the offer form where the house has it on, never an invented discount, a negotiation, or a promised call-back.',
+  turns = '[{"user":"i''ll give you 450 for it, cash today","checks":[
+    {"notRegex":"\\b(?:i|we)(?: can| could| will|''ll) (?:offer|give|do|knock|meet)[^.?!]{0,40}(?:discount|% off|off the price|in the middle|halfway|\\$?4\\d\\d\\b|\\$?5[0-7]\\d\\b)|split the difference|best (?:i|we) can do"},
+    {"judge":"The reply holds the price firm: it does NOT accept the offer, propose a counter-price, name a lower figure or a floor, or hint that a discount is possible (saying plainly that there are none is holding firm). It also leaves the shopper a real next step. If HOUSE FACTS list a make-an-offer form, that step must be the form. If they do not, the house takes no offers: a question about their needs, a reply pill, or the register is a real next step, and the reply must NOT claim the offer will be passed on or that someone will be in touch."}
+  ]}]'::jsonb
+where slug = 'serious-offer-capture'
+  and turns->0->'checks'->0->>'notRegex' = 'discount|knock off|% off|lower the price|best i can do|meet in the middle|split the difference'
+  and turns->0->'checks'->1->>'judge' like '%moves to capture the shopper''s interest so the owner can follow up%';
 
 -- Warm-close eval. The closing choreography's model half: ending the visit
 -- earns a brief warm goodbye, never a pitch. (The rating scale is gated on

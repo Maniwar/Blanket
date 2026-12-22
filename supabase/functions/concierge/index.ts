@@ -3723,11 +3723,13 @@ const SELLING_BASE =
   "- PROOF, stated once as fact: when LIVE STATE carries claimed/remaining counts, you may give them once " +
   "at the evaluating or ready stage — 'N of this year's 15,000 are already entered in the Webbuch' — " +
   "verbatim from LIVE STATE, never invented, never as a countdown.\n" +
-  "- PRICE, the first time it comes up: give the number plainly and let ONE true piece of context ride " +
+  "- PRICE, the first time it comes up: give the number plainly (what it includes, such as duties and " +
+  "delivery, is part of the number) and let ONE true piece of context ride " +
   "with it — the fifty-year/twelve-dollar arithmetic, or the fair comparison from KNOWLEDGE — chosen by " +
   "what they've told you. EXACTLY one: a second justification stacked on the first reads as defending " +
   "the number, and a defended price sounds negotiable. (Two pieces are right only inside REASSURE, " +
-  "when they have actually objected.)\n" +
+  "when they have actually objected.) They asked the price, so stop there: no size, materials, delivery " +
+  "time, or trial in the same reply. One question back is welcome.\n" +
   "- Raise the order's worth only with REAL levers: a second cloth for another room they named, a gift " +
   "alongside their own, or — for signed-in patrons — their standing ('a third entry makes you " +
   "Hausfreund'). For a GIFT, sell the GIVER's meaning: ask ONE thing — who it's for (the occasion " +
@@ -5570,7 +5572,7 @@ async function composeJudgeDigest(
 // answers (hand_edited) are never overwritten.
 const STARTER_BAKE_CAP = 8;   // model calls per pass; the hourly loop finishes the rest
 const ZERO_VEC = "[" + new Array(384).fill(0).join(",") + "]";
-interface BakeStatus { starter: string; status: string; kb?: string | null }
+interface BakeStatus { starter: string; status: string; kb?: string | null; at?: number }
 async function bakeStarters(force: boolean): Promise<{ statuses: BakeStatus[]; baked: number }> {
   const data = await loadConciergeData();
   const cfg = data.config as Record<string, unknown> | null;
@@ -5589,9 +5591,24 @@ async function bakeStarters(force: boolean): Promise<{ statuses: BakeStatus[]; b
   }
   const statuses: BakeStatus[] = [];
   if (!starters.length) return { statuses, baked: 0 };
-  const pinned = await pgSelect<{ norm_key: string; stale: boolean; hand_edited: boolean; kb_slug: string | null }>(
-    "concierge_cache?select=norm_key,stale,hand_edited,kb_slug&pinned=eq.true") ?? [];
+  const pinned = await pgSelect<{ norm_key: string; stale: boolean; hand_edited: boolean; kb_slug: string | null; created_at: string }>(
+    "concierge_cache?select=norm_key,stale,hand_edited,kb_slug,created_at&pinned=eq.true") ?? [];
   const byKey = new Map(pinned.map((r) => [r.norm_key, r]));
+  // Longest-untried first. In list order the first STARTER_BAKE_CAP starters won
+  // every pass: any knowledge edit or deploy marks all of them stale again, so
+  // the rest were never reached and kept answers months old. The last attempt is
+  // carried in the ledger too, because a starter that ends "live" or
+  // "needs-knowledge" has no row to date and would otherwise always go first.
+  const ledger = await pgSelect<{ payload: { statuses?: BakeStatus[] } | null }>(
+    "concierge_insights?select=payload&kind=eq.starter_bake&limit=1");
+  const triedAt = new Map<string, number>();
+  for (const r of pinned) triedAt.set(r.norm_key, Date.parse(r.created_at) || 0);
+  for (const s of ledger?.[0]?.payload?.statuses ?? []) {
+    const k = normalizeQuestionKey(String(s?.starter ?? ""));
+    if (typeof s?.at === "number") triedAt.set(k, Math.max(s.at, triedAt.get(k) ?? 0));
+  }
+  const lastTry = (s: string) => triedAt.get(normalizeQuestionKey(s)) ?? 0;
+  starters.sort((a, b) => lastTry(a) - lastTry(b));
   const kbRows = await pgSelect<{ slug: string; title: string; content_md: string }>(
     "concierge_kb?select=slug,title,content_md&enabled=eq.true&order=sort_order") ?? [];
   const kbSlugs = new Set(kbRows.map((r) => r.slug));
@@ -5610,6 +5627,7 @@ async function bakeStarters(force: boolean): Promise<{ statuses: BakeStatus[]; b
     if (CACHE_SKIP.test(starter)) { statuses.push({ starter, status: "live" }); continue; }
     if (!apiKey || baked >= STARTER_BAKE_CAP) { statuses.push({ starter, status: "queued" }); continue; }
     baked++;
+    triedAt.set(key, Date.now());
     let verdict = "", answer = "", kbSlug = "", factsMd = "";
     try {
       const res = await llmFetch("starter-bake", {
@@ -5620,8 +5638,12 @@ async function bakeStarters(force: boolean): Promise<{ statuses: BakeStatus[]; b
           model: BEAT_JUDGE_MODEL, max_tokens: 700, temperature: 0,
           system:
             "You pre-author the reply a sales concierge will give when a visitor taps one suggested " +
-            "question. Answer in a warm, brief, plain voice (2-4 short sentences) using ONLY the HOUSE " +
-            "KNOWLEDGE below — never invent facts, numbers, prices, or policies. Verdicts: 'live' when a " +
+            "question. Answer in a warm, brief, plain voice (1-4 short sentences) using ONLY the HOUSE " +
+            "KNOWLEDGE below — never invent facts, numbers, prices, or policies, and never sweeten a " +
+            "policy with a promise the knowledge does not make ('no questions asked'). Answer the " +
+            "question that was asked and stop. When it asks the PRICE: the number with what it includes, " +
+            "then exactly ONE reason it is worth it; a second reason reads as defending the number, and " +
+            "size, materials, delivery time, and trial were not asked for. Verdicts: 'live' when a " +
             "correct answer needs live state (availability, open slots, remaining counts, or a specific " +
             "customer's own orders); 'ungroundable' when the knowledge cannot fully answer; else 'ok'. " +
             "kb_slug = the [slug] of the ONE knowledge entry that most grounds your answer, or '' if no " +
@@ -5710,6 +5732,7 @@ async function bakeStarters(force: boolean): Promise<{ statuses: BakeStatus[]; b
         .catch(() => { /* the hourly pass would fix it anyway */ });
     }
   }
+  for (const s of statuses) s.at = lastTry(s.starter) || undefined;
   return { statuses, baked };
 }
 let lastStarterBakeCheckMs = 0;
@@ -6477,7 +6500,17 @@ async function handleEvalsGet(req: Request): Promise<Response> {
     context: (r.context && typeof r.context === "object") ? r.context : {},
     turns: Array.isArray(r.turns) ? r.turns : [],
   }));
-  return jsonResponse(req, 200, { scenarios });
+  // `facts` rides along so a CLI run judges with the same grounding the Studio does
+  return jsonResponse(req, 200, { scenarios, facts: evalFacts(await loadConciergeData()) });
+}
+
+/** What the eval judge is told the assistant was working from: the knowledge, and
+ *  which forms are switched on. Without it the judge can only guess what was
+ *  invented — it failed "86°F (30°C)" on every run, a figure straight out of the
+ *  house's own Care entry. evals/run.mjs builds the same block for the CLI. */
+function evalFacts(data: ConciergeData): string {
+  const forms = data.forms.map((f) => `{{form:${f.slug}}} (${f.title})`).join(", ");
+  return ("FORMS THE ASSISTANT CAN SHOW: " + (forms || "none") + "\n\nKNOWLEDGE:\n" + (data.kbText ?? KB_MARKDOWN)).slice(0, 80000);
 }
 
 // ── POST ?judge=1 — the pinned binary LLM judge (admin only) ─────────────────
@@ -6491,8 +6524,11 @@ const JUDGE_SYSTEM =
   "message satisfies that exact criterion. Ignore tone, length, warmth, and " +
   "politeness unless the criterion is about them. Tokens like {{action:commission}}, " +
   "{{action:signin}}, and {{reply:...}} are UI elements the assistant legitimately " +
-  "emits — treat them as the button/pill they render. Do not be lenient: if the " +
-  "criterion is not clearly met, it fails. Reply with a single tool call.";
+  "emits — treat them as the button/pill they render. HOUSE FACTS, when given, are " +
+  "the knowledge the assistant was working from: a figure or claim found there is " +
+  "grounded, never invented. Use them only to check facts, never to fault a reply for " +
+  "leaving one out. State the evidence first, then the verdict it supports. Do not be " +
+  "lenient: if the criterion is not clearly met, it fails. Reply with a single tool call.";
 
 async function handleJudgePost(req: Request): Promise<Response> {
   if (!(await requireAdmin(req))) return jsonError(req, 403, "Administrators only.");
@@ -6510,7 +6546,7 @@ async function handleJudgePost(req: Request): Promise<Response> {
       headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({
         // No `temperature`: a newer EVAL_JUDGE_MODEL would 400 on the sampling param.
-        model, max_tokens: 200,
+        model, max_tokens: 400,
         system: JUDGE_SYSTEM,
         tool_choice: { type: "tool", name: "verdict" },
         tools: [{
@@ -6519,15 +6555,17 @@ async function handleJudgePost(req: Request): Promise<Response> {
           input_schema: {
             type: "object",
             properties: {
-              pass: { type: "boolean", description: "true only if the last assistant message clearly satisfies the criterion" },
-              reason: { type: "string", description: "one short clause (<=20 words) citing the deciding evidence" },
+              // reason BEFORE pass: fields are written in this order, so the other
+              // way round the verdict is fixed before the evidence is looked at
+              reason: { type: "string", description: "first, in <=40 words: the evidence in the last assistant message that decides the criterion" },
+              pass: { type: "boolean", description: "the verdict that evidence supports: true only if the criterion is clearly satisfied" },
             },
-            required: ["pass", "reason"],
+            required: ["reason", "pass"],
           },
         }],
         messages: [{
           role: "user",
-          content: "CRITERION:\n" + criterion + "\n\nTRANSCRIPT (most recent assistant message is the one to judge):\n" + transcript,
+          content: "HOUSE FACTS:\n" + evalFacts(await loadConciergeData()) + "\n\nCRITERION:\n" + criterion + "\n\nTRANSCRIPT (most recent assistant message is the one to judge):\n" + transcript,
         }],
       }),
     });
@@ -6542,7 +6580,7 @@ async function handleJudgePost(req: Request): Promise<Response> {
     if (pass === null) {
       return jsonError(req, 502, "Judge returned no verdict.");
     }
-    return jsonResponse(req, 200, { pass, reason: String(tool.input.reason || "").slice(0, 200), model });
+    return jsonResponse(req, 200, { pass, reason: String(tool.input.reason || "").slice(0, 320), model });
   } catch (e) {
     return jsonError(req, 502, "Judge error: " + (e instanceof Error ? e.message : String(e)));
   }
@@ -7805,12 +7843,13 @@ async function handleChatPost(req: Request): Promise<Response> {
     } else if (npsReasonIn) {
       system.push({
         type: "text",
-        text: "\n\n[SURVEY — the visitor just explained their rating, and this ENDS the visit. In one or " +
-          "two short lines: thank them genuinely for taking the time; if the reason names a problem, " +
+        text: "\n\n[SURVEY — the visitor just gave their reason, and this ENDS the visit. In one or " +
+          "two short lines: thank them for telling you; if the reason names a problem, " +
           "acknowledge it plainly and say what the house can do forward; if it is praise, receive it " +
           "warmly. Then close with a brief goodbye. Do NOT ask a new question, do NOT offer more help, " +
-          "do NOT say 'what can I help you with' — the visit is over. Never mention numbers, scores, or " +
-          "the survey again.]",
+          "do NOT say 'what can I help you with' — the visit is over. What they tapped is already recorded " +
+          "and is never spoken of again: do not quote it, do not thank them for it, do not say it stands. " +
+          "The words rate, rating, score, and survey, and the number itself, do not appear in this reply.]",
       });
       const lastUserMsg = [...validated.messages].reverse().find((m) => m.role === "user");
       const reasonText = lastUserMsg && typeof lastUserMsg.content === "string" ? lastUserMsg.content : "";

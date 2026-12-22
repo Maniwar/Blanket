@@ -210,7 +210,8 @@ The trigger and the math are pure, so they're pinned in the **hard-gate** deck
 
 The behavior deck adds **`nps-score-capture`** — the widget's exact
 `context.nps` wire turns replayed against production on every deploy
-(gracious receipt, no score echoed, no `{{nps}}` leak). Still open: the
+(gracious receipt, no score echoed, no mention of the rating at all once the
+reason is given, no `{{nps}}` leak). Still open: the
 live-fire judge-veto scenario for a planted "you rated us low" line (the
 criterion + unit guard cover it; forcing it reliably in a deck is brittle).
 

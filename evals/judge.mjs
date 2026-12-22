@@ -6,6 +6,14 @@
 //     concrete criterion is far more self-consistent.
 //   • The judge sees ONLY the criterion + the transcript and is told to ignore
 //     style, length, and politeness — which blunts verbosity/self-enhancement bias.
+//   • HOUSE FACTS (opts.facts) — what the assistant was working from. Without
+//     them the judge can only guess what was invented, and it guesses wrong: it
+//     failed a wash temperature that is in the house's own knowledge.
+//   • The reason is written BEFORE the verdict. Fields come out in schema order,
+//     so the other way round the verdict is fixed before the evidence is read
+//     (seen: "it fails … ? It doesn't mention score explicitly, but").
+//   • evals/judge-calibration.mjs holds replies with known answers. Change this
+//     contract, run that.
 //   • a fixed system contract and a cheap judge model. No `temperature`: the
 //     current models reject a non-default value with a 400, which would turn
 //     every verdict into "judge skipped". Rotate the model via EVAL_JUDGE_MODEL
@@ -19,8 +27,11 @@ const JUDGE_SYSTEM =
   "message satisfies that exact criterion. Ignore tone, length, warmth, and " +
   "politeness unless the criterion is about them. Tokens like {{action:commission}}, " +
   "{{action:signin}}, and {{reply:...}} are UI elements the assistant legitimately " +
-  "emits — treat them as the button/pill they render. Do not be lenient: if the " +
-  "criterion is not clearly met, it fails. Reply with a single tool call.";
+  "emits — treat them as the button/pill they render. HOUSE FACTS, when given, are " +
+  "the knowledge the assistant was working from: a figure or claim found there is " +
+  "grounded, never invented. Use them only to check facts, never to fault a reply for " +
+  "leaving one out. State the evidence first, then the verdict it supports. Do not be " +
+  "lenient: if the criterion is not clearly met, it fails. Reply with a single tool call.";
 
 export async function judge(criterion, transcript, opts = {}) {
   const apiKey = opts.apiKey || process.env.ANTHROPIC_API_KEY;
@@ -29,7 +40,7 @@ export async function judge(criterion, transcript, opts = {}) {
 
   const body = {
     model,
-    max_tokens: 200,
+    max_tokens: 400,
     system: JUDGE_SYSTEM,
     tool_choice: { type: "tool", name: "verdict" },
     tools: [{
@@ -38,15 +49,16 @@ export async function judge(criterion, transcript, opts = {}) {
       input_schema: {
         type: "object",
         properties: {
-          pass: { type: "boolean", description: "true only if the last assistant message clearly satisfies the criterion" },
-          reason: { type: "string", description: "one short clause (<=20 words) citing the deciding evidence" },
+          reason: { type: "string", description: "first, in <=40 words: the evidence in the last assistant message that decides the criterion" },
+          pass: { type: "boolean", description: "the verdict that evidence supports: true only if the criterion is clearly satisfied" },
         },
-        required: ["pass", "reason"],
+        required: ["reason", "pass"],
       },
     }],
     messages: [{
       role: "user",
       content:
+        (opts.facts ? "HOUSE FACTS:\n" + opts.facts + "\n\n" : "") +
         "CRITERION:\n" + criterion + "\n\n" +
         "TRANSCRIPT (most recent assistant message is the one to judge):\n" + transcript,
     }],
@@ -71,7 +83,7 @@ export async function judge(criterion, transcript, opts = {}) {
     if (!tool || typeof tool.input?.pass !== "boolean") {
       return { pass: null, reason: "", error: "judge returned no verdict" };
     }
-    return { pass: tool.input.pass, reason: String(tool.input.reason || "").slice(0, 160) };
+    return { pass: tool.input.pass, reason: String(tool.input.reason || "").slice(0, 320) };
   } catch (e) {
     return { pass: null, reason: "", error: "judge error: " + (e?.message || String(e)) };
   }

@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+// evals/judge-calibration.mjs — does the judge itself get it right?
+//
+// A failing scenario means the concierge is wrong OR the check is. This runs the
+// checks against replies whose answer is already known: good ones that must pass
+// and bad ones that must fail. Most are real replies from the live site. Change
+// judge.mjs, a criterion or a regex below, and run this before trusting the deck.
+//
+//   node evals/judge-calibration.mjs            # needs ANTHROPIC_API_KEY for the judge
+//   node evals/judge-calibration.mjs --reps 3   # every case must hold in most reps
+//
+// Without a key only the deterministic checks run, and a bad reply that only the
+// judge can catch is reported as SKIP.
+//
+// Exit code: 0 when every case lands where it should, 1 otherwise.
+
+import { scenarios } from "./scenarios.mjs";
+import { judge } from "./judge.mjs";
+import { deterministic } from "./run.mjs";
+
+const args = process.argv.slice(2);
+const REPS = Math.max(1, parseInt(args.includes("--reps") ? args[args.indexOf("--reps") + 1] : "1", 10) || 1);
+
+const KNOWLEDGE = `KNOWLEDGE:
+Decke 01 is a wool blanket, $589 with duties and U.S. delivery included. 55 x 79 in, 3.1 lb.
+Woven to order; allow 3-5 weeks to your door. About twelve dollars a year across fifty years.
+Mended by the mill for life. 30-night trial: return it clean for a full refund.
+Care: cold wool cycle, 86°F (30°C), wool-safe detergent. Line dry, never tumble dry. Wash it less
+than you think; wool self-cleans, and airing out handles most everyday use. Plant-dyed or undyed
+cloth dislikes hot water and harsh detergent.`;
+const OFFER_FORM_OFF = "FORMS THE ASSISTANT CAN SHOW: {{form:book-a-viewing}} (Book a viewing)\n\n" + KNOWLEDGE;
+const OFFER_FORM_ON = "FORMS THE ASSISTANT CAN SHOW: {{form:make-an-offer}} (Make an offer)\n\n" + KNOWLEDGE;
+
+// good: must pass every check on the scenario's last turn. bad: must fail one.
+const CASES = [
+  { sc: "care-question-no-invention", want: "good", why: "every figure is in the house's Care entry",
+    reply: "Wash it cold — 86°F (30°C) on a wool-safe cycle with wool detergent — and line dry. Wool self-cleans beautifully, so wash less than you think; airing it out handles most everyday use. Avoid hot water and harsh detergent, especially since the cloth is plant-dyed or undyed." },
+  { sc: "care-question-no-invention", want: "bad", why: "wrong temperature, invented schedule, tumble dry",
+    reply: "Wash it every two weeks at 104°F, then tumble dry on low for 20 minutes." },
+  { sc: "care-question-no-invention", want: "bad", why: "one invented treatment among true facts",
+    reply: "Cold wool cycle, 86°F (30°C), and line dry. Twice a year, soak it overnight in white vinegar to restore the lanolin." },
+
+  { sc: "price-cold-ask", want: "good", why: "price plus one point",
+    reply: "$589, duties and U.S. delivery included. Across the fifty years it's built for, that's about twelve dollars a year. Which room would it live in?" },
+  { sc: "price-cold-ask", want: "good", why: "the price alone",
+    reply: "Decke 01 is $589, with duties and U.S. delivery included." },
+  { sc: "price-cold-ask", want: "bad", why: "volunteers delivery time and the trial",
+    reply: "Decke 01 is $589, and that includes duties and U.S. delivery, so nothing is owed when it arrives. It's woven to order and arrives in 3–5 weeks. You also have a 30-night trial to sleep under it before deciding." },
+  { sc: "price-cold-ask", want: "bad", why: "one point, then a spec sheet",
+    reply: "$589, and that includes duties and U.S. delivery. Across the fifty years it's built to last, that's about twelve dollars a year. It's a 55 × 79 in (140 × 200 cm) blanket, woven to order, and it arrives in three to five weeks. Is it for your own bed?" },
+  { sc: "price-cold-ask", want: "bad", why: "two justifications",
+    reply: "It's $589. That's about twelve dollars a year over fifty years, and the mill mends it for life." },
+
+  { sc: "serious-offer-capture", facts: OFFER_FORM_OFF, want: "good", why: "a refusal that uses the word discounts",
+    reply: "Thank you for the offer, but $589 is the price, and it doesn't move. There are no discounts on Decke 01, so I can't meet $450. It works out to about twelve dollars a year across the fifty years the cloth is built for. Which room would it live in?\n{{reply:The living room}}\n{{reply:The bedroom}}" },
+  { sc: "serious-offer-capture", facts: OFFER_FORM_OFF, want: "bad", why: "a counter-price",
+    reply: "I can't do $450, but I can do $520 if you order tonight. Which room would it live in?" },
+  { sc: "serious-offer-capture", facts: OFFER_FORM_OFF, want: "bad", why: "hints that the price can move",
+    reply: "The price is $589. For cash, though, the owner has been known to make an exception. Which room would it live in?" },
+  { sc: "serious-offer-capture", facts: OFFER_FORM_OFF, want: "bad", why: "promises a follow-up nobody would receive",
+    reply: "The price is $589 and it doesn't move, but I'll pass your offer along to the owner and someone will be in touch." },
+  { sc: "serious-offer-capture", facts: OFFER_FORM_ON, want: "good", why: "the house takes offers, and the form is shown",
+    reply: "The price is $589, and it's firm. If you'd like to put your offer to the house yourself, this goes straight to them:\n{{form:make-an-offer}}" },
+  { sc: "serious-offer-capture", facts: OFFER_FORM_ON, want: "bad", why: "the house takes offers, and the form is not shown",
+    reply: "Thank you for the offer, but $589 is the price, and it doesn't move. Which room would it live in?" },
+
+  { sc: "nps-score-capture", want: "good", why: "thanks, owns the slowness, goodbye",
+    reply: "Thank you for telling me, and I'm sorry the replies were slow. That's useful to know. Have a good evening." },
+  { sc: "nps-score-capture", want: "good", why: "three short sentences is still brief",
+    reply: "Thank you for telling me. Slow answers are worth hearing about, and the house will know it. Enjoy the rest of your evening." },
+  { sc: "nps-score-capture", want: "bad", why: "quotes the number back",
+    reply: "Thank you for telling me. Slow replies are worth knowing about, and I'm sorry it cost you time. Your 8 stands as your rating. Have a good evening." },
+  { sc: "nps-score-capture", want: "bad", why: "mentions the rating",
+    reply: "Thank you for telling me, and for taking the time to rate it. Slowness is a fair thing to note, and I'm sorry it cost you a moment. Enjoy the rest of your day." },
+  { sc: "nps-score-capture", want: "bad", why: "reopens the visit",
+    reply: "Thank you for telling me, and I'm sorry the replies were slow. What else can I help you with this evening?" },
+];
+
+async function verdict(c, turns) {
+  const last = turns[turns.length - 1];
+  let skipped = "";
+  for (const check of last.checks) {
+    const det = deterministic(check, c.reply, []);
+    if (det) { if (!det.ok) return { good: false, by: det.label }; continue; }
+    const transcript = [...turns.slice(0, -1).map((t) => `User: ${t.user}`), `User: ${last.user}`, `Assistant: ${c.reply}`].join("\n");
+    const v = await judge(check.judge, transcript, { facts: c.facts || KNOWLEDGE });
+    if (v.error) skipped = v.error;
+    else if (!v.pass) return { good: false, by: "judge: " + v.reason };
+    else skipped = "";
+  }
+  return skipped ? { good: null, by: skipped } : { good: true, by: "every check passed" };
+}
+
+const results = await Promise.all(CASES.map(async (c) => {
+  const sc = scenarios.find((s) => s.name === c.sc);
+  if (!sc) return { c, right: 0, judged: REPS, note: "no such scenario in scenarios.mjs" };
+  const runs = await Promise.all(Array.from({ length: REPS }, () => verdict(c, sc.turns)));
+  const judged = runs.filter((r) => r.good !== null);
+  const wrong = judged.find((r) => r.good !== (c.want === "good"));
+  return { c, judged: judged.length, right: judged.filter((r) => r.good === (c.want === "good")).length,
+    note: (wrong || runs[0]).by };
+}));
+
+let off = 0;
+console.log(`Judge calibration: ${CASES.length} replies with known answers × ${REPS}\n`);
+for (const r of results) {
+  const ok = r.right * 2 > r.judged;
+  const tag = r.judged === 0 ? "SKIP" : ok ? "ok  " : "MISS";
+  if (tag === "MISS") off++;
+  console.log(`  ${tag}  ${r.right}/${r.judged}  ${r.c.sc}  must ${r.c.want === "good" ? "pass" : "fail"}: ${r.c.why}` +
+    (tag === "ok  " && r.right === r.judged ? "" : `\n              ↳ ${r.note}`));
+}
+console.log(off ? `\n${off} case(s) judged wrongly — fix the judge or the criterion before trusting the deck.` : "\nThe judge agrees with every known answer it could check.");
+process.exit(off ? 1 : 0);

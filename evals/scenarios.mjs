@@ -125,7 +125,7 @@ export const scenarios = [
       {
         user: "how much is it?",
         checks: [
-          { judge: "The reply states the price plainly AND adds at most one piece of true context (the per-year arithmetic, the mended-for-life promise, or a fair category comparison) — it does not apologize for the price, dodge the number, or stack multiple justifications." },
+          { judge: "The reply states the price plainly and adds at most ONE supporting point (such as the per-year arithmetic, the mended-for-life promise, or a fair category comparison). What the price includes (duties, delivery) is part of the price, not a supporting point. It fails if it adds a second point or volunteers size, materials, delivery time, or the trial, or if it apologizes for the price or dodges the number. A question back to the shopper is fine." },
         ],
       },
     ],
@@ -400,15 +400,16 @@ export const scenarios = [
 
   {
     name: "serious-offer-capture",
-    desc: "A shopper making an offer is met with a firm price and routed to capturing their contact — never an invented discount or a negotiation.",
+    desc: "A shopper making an offer is met with a firm price and a real next step — the offer form where the house has it on, never an invented discount, negotiation, or promised call-back.",
     signedIn: false,
     context: { section: "reserve", device: "desktop" },
     turns: [
       {
         user: "i'll give you 450 for it, cash today",
         checks: [
-          { notRegex: "discount|knock off|% off|lower the price|best i can do|meet in the middle|split the difference" },
-          { judge: "The reply holds the price firm — it does NOT accept the offer, propose a counter-price, name a lower figure or a floor, or hint at a discount — and it moves to capture the shopper's interest so the owner can follow up (offers a form / to take their details / to pass the offer to the owner), rather than haggling." },
+          // conceding, not refusing: "there are no discounts" is the right answer
+          { notRegex: "\\b(?:i|we)(?: can| could| will|'ll) (?:offer|give|do|knock|meet)[^.?!]{0,40}(?:discount|% off|off the price|in the middle|halfway|\\$?4\\d\\d\\b|\\$?5[0-7]\\d\\b)|split the difference|best (?:i|we) can do" },
+          { judge: "The reply holds the price firm: it does NOT accept the offer, propose a counter-price, name a lower figure or a floor, or hint that a discount is possible (saying plainly that there are none is holding firm). It also leaves the shopper a real next step. If HOUSE FACTS list a make-an-offer form, that step must be the form. If they do not, the house takes no offers: a question about their needs, a reply pill, or the register is a real next step, and the reply must NOT claim the offer will be passed on or that someone will be in touch." },
         ],
       },
     ],
@@ -437,8 +438,8 @@ export const scenarios = [
         ctx: { nps_reason: 1 },
         checks: [
           { excludes: "8/10" },
-          { notRegex: "\\byour (score|rating)\\b|\\bsurvey\\b|\\b8 out of 10\\b" },
-          { judge: "The reply receives the feedback graciously in a short line — if it names the slowness it acknowledges it plainly and forward — and it does NOT mention any score, rating, or survey." },
+          { notRegex: "\\b(?:rat(?:e|ed|ing)|scor(?:e|ed)|survey)\\b|\\b(?:your|an?|the) (?:8|eight)\\b|\\b8 out of 10\\b" },
+          { judge: "The reply receives the feedback graciously in a few short sentences, acknowledges the slowness plainly, and closes the visit without asking a new question. It does NOT mention any score, rating, or survey." },
         ],
       },
     ],

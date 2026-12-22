@@ -1,0 +1,62 @@
+name: Behavior Evals
+
+# The behavior deck on demand, without a deploy. The deploy runs every scenario
+# once, which says a check failed, not how often. This runs the ones you name
+# several times, after proving the judge on replies with known answers.
+#
+# Actions → Behavior Evals → Run workflow. qa- session keys keep it out of the
+# engagement metrics.
+
+on:
+  workflow_dispatch:
+    inputs:
+      filter:
+        description: Scenario names, or parts of them, separated by commas (blank = all)
+        default: ""
+      reps:
+        description: Runs per scenario
+        default: "5"
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EVAL_ENDPOINT: https://${{ secrets.SUPABASE_PROJECT_REF }}.supabase.co/functions/v1/concierge
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Judge calibration (replies with known answers)
+        run: |
+          set -o pipefail
+          node evals/judge-calibration.mjs --reps 3 2>&1 | tee calibration.txt
+
+      - name: Behavior deck
+        if: always()
+        env:
+          FILTER: ${{ inputs.filter }}
+          REPS: ${{ inputs.reps }}
+        run: |
+          # What the judge checks claims against: the live knowledge. Without it the
+          # judge calls real figures invented. No database access → the run falls
+          # back to the knowledge file in the repository.
+          export EVAL_FACTS_FILE="$RUNNER_TEMP/house-facts.md"
+          if [ -n "$SUPABASE_DB_URL" ]; then
+            command -v psql >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+            psql "$SUPABASE_DB_URL" -t -A -c \
+              "select '## ' || title || E'\n' || content_md || E'\n' from public.concierge_kb where enabled order by sort_order;" \
+              > "$EVAL_FACTS_FILE" || echo "::warning::could not read the live knowledge; judging against the repository's copy"
+          fi
+          set -o pipefail
+          node evals/run.mjs --reps "$REPS" --filter "$FILTER" 2>&1 | tee eval-results.txt
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Judge calibration"; echo '```'; cat calibration.txt; echo '```'
+            echo "## Behavior deck"; echo '```'; cat eval-results.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

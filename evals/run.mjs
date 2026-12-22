@@ -3,7 +3,7 @@
 // report a PASS RATE per check. Deterministic checks + an optional LLM judge.
 //
 //   node evals/run.mjs                 # run all scenarios
-//   node evals/run.mjs --filter no-hold  # only scenarios whose name includes this
+//   node evals/run.mjs --filter no-hold  # only scenarios whose name includes this (a,b,c for several)
 //   node evals/run.mjs --reps 10       # override repetitions
 //   node evals/run.mjs --selftest      # prove the SSE parser + checks offline
 //
@@ -14,9 +14,14 @@
 //   EVAL_THRESHOLD  (default 0.8)  a check below this pass-rate fails the run (exit 1)
 //   ANTHROPIC_API_KEY (optional) enables { judge: ... } checks; skipped if absent
 //   EVAL_JUDGE_MODEL  (optional) default claude-haiku-5-5
+//   EVAL_FACTS_FILE   (optional) the live knowledge as text, for the judge. Without it
+//                     the local deck is judged against assets/concierge-kb.js, and
+//                     --remote against the facts ?evals=1 returns with the deck.
 //
 // Exit code: 0 if every check meets the threshold, 1 otherwise (CI-friendly).
 
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { scenarios } from "./scenarios.mjs";
 import { judge } from "./judge.mjs";
 
@@ -28,7 +33,9 @@ const ENDPOINT = process.env.EVAL_ENDPOINT || "";
 const TOKEN = process.env.EVAL_TOKEN || "";
 const REPS = parseInt(flag("--reps", process.env.EVAL_REPS || "5"), 10);
 const THRESHOLD = parseFloat(process.env.EVAL_THRESHOLD || "0.8");
-const FILTER = flag("--filter", "");
+const FILTER = flag("--filter", "").split(",").map((s) => s.trim()).filter(Boolean);
+let FACTS = "";        // what the judge is told the concierge was working from
+let remoteFacts = null; // set when the deck came from the server
 
 // ── SSE: collect the assistant reply (t frames) and status labels (s frames) ──
 async function readSSE(res) {
@@ -75,7 +82,7 @@ async function postTurn(messages, context, sessionKey) {
 }
 
 // ── deterministic checks — return {ok, label, detail} ────────────────────────
-function deterministic(check, reply, statuses) {
+export function deterministic(check, reply, statuses) {
   const r = reply.toLowerCase();
   if ("includes" in check) {
     return { ok: r.includes(check.includes.toLowerCase()), label: `includes "${check.includes}"` };
@@ -160,7 +167,7 @@ async function runScenario(sc, agg) {
         const det = deterministic(c, assistant, out.statuses);
         if (det) { if (det.ok) a.pass++; else a.lastFail = det.detail || assistant.slice(0, 100); }
         else if ("judge" in c) {
-          const v = await judge(c.judge, transcriptFor(messages, judged));
+          const v = await judge(c.judge, transcriptFor(messages, judged), { facts: FACTS });
           if (v.error) { a.skipped = v.error; a.total--; }
           else if (v.pass) a.pass++;
           else a.lastFail = v.reason || judged.slice(0, 100);
@@ -189,6 +196,7 @@ async function loadDeck() {
     const j = await res.json();
     if (!Array.isArray(j.scenarios) || !j.scenarios.length) throw new Error("empty deck");
     console.log(`(loaded ${j.scenarios.length} scenario(s) from the DB deck via ?evals=1)\n`);
+    remoteFacts = typeof j.facts === "string" ? j.facts : "";
     return j.scenarios;
   } catch (e) {
     console.error(`--remote deck fetch failed (${e.message}); using local scenarios.mjs`);
@@ -196,17 +204,38 @@ async function loadDeck() {
   }
 }
 
+// The judge's HOUSE FACTS: the knowledge plus which forms are switched on — the
+// same block the function builds for the Studio (evalFacts). The deck and its
+// facts must come from the same house, so a remote deck never falls back to the
+// knowledge file that ships beside this script.
+async function loadFacts() {
+  if (remoteFacts !== null) return remoteFacts;
+  const read = (p) => { try { return readFileSync(p, "utf8").trim(); } catch { return ""; } };
+  const kb = (process.env.EVAL_FACTS_FILE && read(process.env.EVAL_FACTS_FILE)) ||
+    read(new URL("../assets/concierge-kb.js", import.meta.url));
+  if (!kb) return "";
+  let forms = "unknown";
+  try {
+    const j = await (await fetch(ENDPOINT + "?config=1")).json();
+    if (Array.isArray(j.forms)) forms = j.forms.map((f) => `{{form:${f.slug}}} (${f.title})`).join(", ") || "none";
+  } catch { /* the knowledge still helps without it */ }
+  return `FORMS THE ASSISTANT CAN SHOW: ${forms}\n\nKNOWLEDGE:\n${kb}`.slice(0, 80000);
+}
+
 async function main() {
   if (has("--selftest")) return selftest();
   if (!ENDPOINT) { console.error("EVAL_ENDPOINT is required. See evals/README.md."); process.exit(2); }
 
-  const list = (await loadDeck()).filter((s) => !FILTER || s.name.includes(FILTER));
+  const list = (await loadDeck()).filter((s) => !FILTER.length || FILTER.some((f) => s.name.includes(f)));
   const runnable = list.filter((s) => !s.signedIn || TOKEN);
   const skipped = list.filter((s) => s.signedIn && !TOKEN);
   if (skipped.length) console.log(`(skipping ${skipped.length} signed-in scenario(s) — set EVAL_TOKEN to run them)\n`);
 
   console.log(`Running ${runnable.length} scenario(s) × ${REPS} reps against ${ENDPOINT}`);
   if (!process.env.ANTHROPIC_API_KEY) console.log("(no ANTHROPIC_API_KEY — judge checks skipped)\n"); else console.log("");
+
+  FACTS = await loadFacts();
+  if (!FACTS) console.log("(no house facts found — the judge cannot tell a real figure from an invented one)\n");
 
   const agg = {};
   for (const sc of runnable) { process.stdout.write(`• ${sc.name} … `); await runScenario(sc, agg); console.log("done"); }
@@ -267,4 +296,4 @@ function selftest() {
   process.exit(ok === cases.length ? 0 : 1);
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

@@ -29,7 +29,13 @@ LLM output isn't deterministic, so the design follows current LLM-as-judge pract
   specific criterion blunts the judge's verbosity/positional bias. The judge is
   pinned (fixed contract, no `temperature` — the current models 400 on a non-default
   value, which would silently turn every verdict into "judge skipped") and told to
-  ignore tone/length.
+  ignore tone/length. It is given the **house facts** (the live knowledge, plus which
+  forms are switched on), because a judge without them can only guess what was
+  invented, and it writes its **evidence before its verdict**.
+- **The judge is tested too.** `judge-calibration.mjs` runs the checks against replies
+  with known answers: good ones that must pass, bad ones that must fail. A red scenario
+  means the concierge is wrong *or* the check is; this tells you which. Run it after
+  touching `judge.mjs` or a criterion.
 - **Repeat N times, report a pass *rate*** (e.g. 9/10). One green run doesn't prove
   an LLM won't flake; the rate does. A check below `EVAL_THRESHOLD` fails the run.
 
@@ -53,10 +59,21 @@ node evals/run.mjs                 # all scenarios, 5 reps each
 node evals/run.mjs --filter hold   # only scenarios whose name matches
 node evals/run.mjs --reps 10       # more reps = tighter signal, more tokens
 node evals/run.mjs --selftest      # offline: prove the SSE parser + checks (no network)
+node evals/judge-calibration.mjs --reps 3   # does the judge get known answers right?
 ```
 
 Exit code is `0` if every check meets the threshold, `1` otherwise — so it drops
 straight into CI.
+
+**Without a deploy:** GitHub → Actions → **Behavior Evals** → Run workflow. Name the
+scenarios (comma-separated, blank for all) and how many times to run each. It
+calibrates the judge first. The deploy itself runs every scenario once, which shows
+that a check failed but not how often.
+
+One-turn questions can be answered from the answer cache or a pre-written starter
+answer. That is what a visitor would get, so the deck keeps it, but it means every
+rep may show the same reply: a red one can point at the stored answer, not the live
+model.
 
 ## Run it from the admin panel
 
@@ -86,6 +103,7 @@ node evals/run.mjs --remote       # fetch the deck from ?evals=1, then run it
 | `EVAL_THRESHOLD` | 0.8 | a check below this pass rate fails the run |
 | `ANTHROPIC_API_KEY` | — | enables judge checks (skipped if absent) |
 | `EVAL_JUDGE_MODEL` | `claude-haiku-5-5` | judge model; rotate to sanity-check a verdict |
+| `EVAL_FACTS_FILE` | `assets/concierge-kb.js` | the live knowledge as text, for the judge (the workflows export it from the database; `--remote` gets it with the deck) |
 
 ### Getting `EVAL_TOKEN`
 Sign into the storefront as a test account, open the browser console, and run:
@@ -182,5 +200,6 @@ an alarm.
 - `scenarios.mjs` — the behavior deck
 - `run.mjs` — replay + report (and `--selftest`)
 - `judge.mjs` — the pinned binary LLM judge
+- `judge-calibration.mjs` — replies with known answers that the judge must get right
 - `conformance.mjs` — configured ↔ live parameter conformance report
 - `persona.mjs` — advisory persona-simulated multi-turn conversations

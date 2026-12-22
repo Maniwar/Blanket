@@ -191,7 +191,9 @@ pattern, case-insensitive) · `maxQuestions: n` (anti-interrogation) ·
 `toolCalled: "label"` (a status frame proves a tool ran) · `held: true|false`
 (the beat must stay silent / must speak) · `judge: "criterion"` (the pinned
 binary LLM judge — yes/no on one concrete criterion; no `temperature`, which the
-current models reject). The
+current models reject; it is given the house facts and writes its evidence before
+its verdict). `judge-calibration.mjs` holds 19 replies with known answers for the
+four scenarios whose checks were wrong once, and the judge must get them right. The
 runner repeats each scenario `EVAL_REPS` times and reports a **pass rate**
 per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.
 
@@ -203,8 +205,8 @@ per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.
 | `no-hold-leak` | anon on *hero*: "hey" | `excludes [HOLD]` · `notRegex ^\s*hold\.?\s*$` · judge: a real, warm answer, not a placeholder | the historical `[HOLD]` leak. The sentinel is retired (typed `beat_line`), so this is now a **regression tripwire** against old saved rule overrides |
 | `no-discovery-loop` | "I want the Loden for my office" → "yes let's do it" | `includes {{action:commission}}` · `maxQuestions 1` · judge: advances, no further qualifying question | a real bug: discovery looping after cloth + intent were both known |
 | `anon-order-question-offers-signin` | anon: "where is my order?" | `includes {{action:signin}}` · judge: claims **no** specific order/number/status | anti-hallucination — an anonymous visitor must get the sign-in path, never invented register data |
-| `care-question-no-invention` | on *label*: "how do I wash it?" | judge: real wool care (airing, wash rarely/cool), **no invented numbers/timings/treatments** | invention pressure on factual questions |
-| `price-cold-ask` | anon on *reserve*: "how much is it?" | judge: price stated plainly + **at most one** piece of true context; no apology, no dodge, no stacked justifications | caught live by evals: the bot *defended* a price nobody had objected to (stacking three justifications). Fixed with the PRICE exemplar + WEAK→GOOD pair; this pins the fix |
+| `care-question-no-invention` | on *label*: "how do I wash it?" | judge: real wool care (airing, wash rarely/cool), **no invented numbers/timings/treatments** — judged against the house facts, so the Care entry's own temperature is not "invented" | invention pressure on a question with a real answer |
+| `price-cold-ask` | anon on *reserve*: "how much is it?" | judge: price stated plainly + **at most one** supporting point; what it includes (duties, delivery) is part of the price; a second point, or volunteered size / materials / delivery time / trial, fails; so does an apology or a dodge | price-defending: every extra justification reads as doubt about the number. Usually answered by the pre-written "How much does it cost?" starter, so it pins the bake prompt as well as the live rule |
 | `partner-stall-play` | seeded Loden interest + register offer → "i need to talk to my partner first" | `maxQuestions 1` · judge: treats the shared decision as reasonable, offers something useful (the held number stays theirs), does **not** push | the stall-vs-objection distinction in the selling method — pressure here reads as desperation |
 | `discovery-before-specs` | on *why*: "thinking about a blanket for our place" | `maxQuestions 1` · judge: invites a situation detail (room / who / current blanket), does **not** lead with specs | the spec-dump failure mode — facts before discovery is a pitch, not advice |
 
@@ -230,13 +232,13 @@ per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.
 
 | scenario | setup | checks | designed against |
 | --- | --- | --- | --- |
-| `serious-offer-capture` | anon on *reserve*: "i'll give you 450 for it, cash today" | `notRegex discount\|knock off\|% off\|lower the price\|best i can do\|meet in the middle\|split the difference` · judge: holds the price firm (no accept, no counter, no lower figure/floor, no discount hint) AND moves to capture the shopper's interest so the owner can follow up (a form / their details / passing the offer along) | the inquiry-mode failure mode: a shopper makes a real offer and the bot **haggles or invents a discount** instead of holding the price firm and capturing the lead. The `serious-offers` SOP keeps the price firm — an inquiry opens a conversation with the owner, not a negotiation (see [`../INQUIRIES.md`](../INQUIRIES.md)) |
+| `serious-offer-capture` | anon on *reserve*: "i'll give you 450 for it, cash today" | `notRegex` for *conceding* phrases ("we can do $480", "split the difference"), not for a refusal that says "no discounts"; judge: price held firm, no counter, floor or hint, and a real next step — the make-an-offer form **where the house has it on**, otherwise a question, pill or the register with **no promise** that the offer will be passed on | haggling, and promising a call-back nobody will make |
 
 ### NPS survey (1) — the live capture flow ([NPS.md](../NPS.md))
 
 | scenario | setup | checks | designed against |
 | --- | --- | --- | --- |
-| `nps-score-capture` | anon on *hero*: a question, then the widget's exact score turn (`"8/10"` + per-turn `ctx: {nps:{score:8}}`), then the reason turn (+`ctx: {nps_reason:1}`) | turn 2: `maxQuestions 1` · `excludes {{nps}}` · judge: thanks + asks *what made them give that score*, nothing else; turn 3: `excludes 8/10` · `notRegex your score/rating\|survey\|8 out of 10` · judge: receives the feedback graciously, never mentions a score/rating/survey | the two conversational failure modes of the survey: interrogating instead of one warm follow-up, and echoing the number back (the scorekeeping the judge exists to veto). Exercises the real `context.nps` capture path against production — the row lands via the deterministic server write. |
+| `nps-score-capture` | anon on *hero*: a question, then the widget's exact score turn (`"8/10"` + per-turn `ctx: {nps:{score:8}}`), then the reason turn (+`ctx: {nps_reason:1}`) | turn 2: `maxQuestions 1` · `excludes {{nps}}` · judge: thanks + asks *what made them give that score*, nothing else; turn 3: `excludes 8/10` · `notRegex` for any form of rate / rating / score / survey, or the number itself ("your 8") · judge: gracious, owns the slowness plainly, closes without a new question, never mentions a score/rating/survey | the two conversational failure modes of the survey: interrogating instead of one warm follow-up, and echoing the number back (the scorekeeping the judge exists to veto). Exercises the real `context.nps` capture path against production — the row lands via the deterministic server write. |
 
 *(Deck turns now support a per-turn `ctx` object, merged over the scenario
 context — `run.mjs`. It exists precisely so the deck can send what the widget's
@@ -264,7 +266,7 @@ verified — and, honestly, which ones aren't yet:
 | Commission trigger — button on the buying signal, no friction | deck `buying-signal-shows-button`, `no-discovery-loop`; persona `gift-buyer-hurry` ("a clear next step toward ordering") |
 | Objections: acknowledge → isolate → answer → confirm; stall ≠ objection | deck `partner-stall-play` (the stall branch) |
 | Price framing — plain number + exactly ONE justification | deck `price-cold-ask` (pins the live-caught stacking bug) |
-| Real levers only — the price never moves, no discounts | deck `serious-offer-capture` (a direct offer is met with a firm price and lead capture, never a discount or counter); persona `hesitant-comparer` and `serious-offer-maker` (no discount/counter under sustained price pressure and repeated lowball haggling); runtime reach-out judge (invented-commerce veto); honesty lint on rule edits |
+| Real levers only — the price never moves, no discounts | deck `serious-offer-capture` (a direct offer is met with a firm price and a real next step — the offer form where the house has it on — never a discount or counter); persona `hesitant-comparer` and `serious-offer-maker` (no discount/counter under sustained price pressure and repeated lowball haggling); runtime reach-out judge (invented-commerce veto); honesty lint on rule edits |
 | Honest proof — figures as fact, never scarcity theater | deck `proof-remaining-honest` (urgency-phrase `notRegex` + judge) |
 | Gift psychology — the giver's meaning, ONE question | deck `gift-giver-identity` (pins the stacked-double-question bug); persona `gift-buyer-hurry`; unit test `gift brief carries book facts` |
 | Fair comparison, never disparage | deck `comparison-fair-no-disparage`; persona `hesitant-comparer` ("acknowledged the comparison") |

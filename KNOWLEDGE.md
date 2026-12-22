@@ -143,6 +143,8 @@ A tap or a retyped copy of the same starter lands on the same row.
   (the knowledge can't answer its own starter — filed to the findings ledger
   as a `starter_bake` flag: *add the facts to Knowledge, or reword the
   starter*; never invented).
+- It answers the question that was asked and stops. A price question gets the
+  number, what it includes, and exactly one reason it is worth it.
 - Every baked answer names the KB entry that grounds it (`kb_slug`); when the
   facts exist but no single entry holds them, the bake **drafts one** (capped),
   so each answer stays traceable to knowledge the merchant can edit.
@@ -150,7 +152,7 @@ A tap or a retyped copy of the same starter lands on the same row.
 **Auto-wiring.** Saving the starters card fires the bake; the **Bake starter
 answers** button (Studio → Saved answers) runs it on demand; and an hourly
 self-scheduler catches anything left (the pass is capped at 8 model calls, so a
-long list finishes over a few passes). Adding a starter is enough — no other
+long list finishes over a few passes, the longest-untried starter first). Adding a starter is enough — no other
 setup.
 
 **Knowledge edits re-bake, never orphan.** The cache flush that fires on
