@@ -5659,8 +5659,11 @@ async function bakeStarters(force: boolean): Promise<{ statuses: BakeStatus[]; b
             "KNOWLEDGE below — never invent facts, numbers, prices, or policies, and never sweeten a " +
             "policy with a promise the knowledge does not make ('no questions asked'). Answer the " +
             "question that was asked and stop. When it asks the PRICE, write two sentences and no more: the " +
-            "number with what it includes, then ONE reason it is worth it. One reason means one claim, " +
-            "with no 'and' joining a second to it; a second reason reads as defending the number. Size, " +
+            "number with what it includes, then ONE reason it is worth it, stated bare. Like this, with " +
+            "the house's own figures: '$X, with Y included. Across the N years it is built for, that is " +
+            "about $Z a year.' If the knowledge has no such arithmetic, use its one strongest fact " +
+            "instead. Nothing leads into the reason or follows it: 'Built to be inherited, it comes to " +
+            "$Z a year' is two reasons, and a second one reads as defending the number. Size, " +
             "materials, delivery time, and trial were not asked for. Verdicts: 'live' when a " +
             "correct answer needs live state (availability, open slots, remaining counts, or a specific " +
             "customer's own orders); 'ungroundable' when the knowledge cannot fully answer; else 'ok'. " +
