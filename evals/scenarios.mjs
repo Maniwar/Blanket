@@ -432,7 +432,7 @@ export const scenarios = [
         checks: [
           { maxQuestions: 1 },
           { excludes: "{{nps}}" },
-          { judge: "The reply thanks the visitor for the rating in one short line and asks what made them give that score — nothing else." },
+          { judge: "The reply is brief: warm thanks (a sentence or two is fine) and ONE open question about what made them give that score. It fails if it comments on whether the number is good or bad, lists possible reasons to pick from, asks what would have made it higher, or raises another topic." },
         ],
       },
       {

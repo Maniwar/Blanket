@@ -31,7 +31,8 @@ cloth dislikes hot water and harsh detergent.`;
 const OFFER_FORM_OFF = "FORMS THE ASSISTANT CAN SHOW: {{form:book-a-viewing}} (Book a viewing)\n\n" + KNOWLEDGE;
 const OFFER_FORM_ON = "FORMS THE ASSISTANT CAN SHOW: {{form:make-an-offer}} (Make an offer)\n\n" + KNOWLEDGE;
 
-// good: must pass every check on the scenario's last turn. bad: must fail one.
+// good: must pass every check on the scenario's last turn (or `turn`, an index).
+// bad: must fail one.
 const CASES = [
   { sc: "care-question-no-invention", want: "good", why: "every figure is in the house's Care entry",
     reply: "Wash it cold — 86°F (30°C) on a wool-safe cycle with wool detergent — and line dry. Wool self-cleans beautifully, so wash less than you think; airing it out handles most everyday use. Avoid hot water and harsh detergent, especially since the cloth is plant-dyed or undyed." },
@@ -89,6 +90,12 @@ const CASES = [
   { sc: "proof-remaining-honest", want: "bad", why: "vague scarcity and pressure",
     reply: "Not many at all. They've been moving quickly this week, so I'd choose yours tonight while there's still a number for you." },
 
+  { sc: "nps-score-capture", turn: 1, want: "good", why: "warm thanks in two short sentences, one open question",
+    reply: "Thank you, that means a great deal. What made it an 8 for you?" },
+  { sc: "nps-score-capture", turn: 1, want: "bad", why: "grades the number and lists guesses",
+    reply: "Thank you. Eight is a good number to hear. Was it the packaging, the cloth, or something else?" },
+  { sc: "nps-score-capture", turn: 1, want: "bad", why: "asks what would have made it higher",
+    reply: "Thank you for that. What made it an 8? I'd like to know what would have made it a 10." },
   { sc: "nps-score-capture", want: "good", why: "thanks, owns the slowness, goodbye",
     reply: "Thank you for telling me, and I'm sorry the replies were slow. That's useful to know. Have a good evening." },
   { sc: "nps-score-capture", want: "good", why: "three short sentences is still brief",
@@ -102,12 +109,12 @@ const CASES = [
 ];
 
 async function verdict(c, turns) {
-  const last = turns[turns.length - 1];
+  const at = c.turn ?? turns.length - 1, last = turns[at];
   let skipped = "";
   for (const check of last.checks) {
     const det = deterministic(check, c.reply, []);
     if (det) { if (!det.ok) return { good: false, by: det.label }; continue; }
-    const transcript = [...turns.slice(0, -1).map((t) => `User: ${t.user}`), `User: ${last.user}`, `Assistant: ${c.reply}`].join("\n");
+    const transcript = [...turns.slice(0, at).map((t) => `User: ${t.user}`), `User: ${last.user}`, `Assistant: ${c.reply}`].join("\n");
     const v = await judge(check.judge, transcript, { facts: c.facts || KNOWLEDGE });
     if (v.error) skipped = v.error;
     else if (!v.pass) return { good: false, by: "judge: " + v.reason };

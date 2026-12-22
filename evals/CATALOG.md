@@ -192,7 +192,7 @@ pattern, case-insensitive) · `maxQuestions: n` (anti-interrogation) ·
 (the beat must stay silent / must speak) · `judge: "criterion"` (the pinned
 binary LLM judge — yes/no on one concrete criterion; no `temperature`, which the
 current models reject; it is given the house facts and writes its evidence before
-its verdict). `judge-calibration.mjs` holds 30 replies with known answers for the
+its verdict). `judge-calibration.mjs` holds 33 replies with known answers for the
 scenarios that have been fixed after failing repeatedly, and the judge must get them right. The
 runner repeats each scenario `EVAL_REPS` times and reports a **pass rate**
 per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.
@@ -238,7 +238,7 @@ per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.
 
 | scenario | setup | checks | designed against |
 | --- | --- | --- | --- |
-| `nps-score-capture` | anon on *hero*: a question, then the widget's exact score turn (`"8/10"` + per-turn `ctx: {nps:{score:8}}`), then the reason turn (+`ctx: {nps_reason:1}`) | turn 2: `maxQuestions 1` · `excludes {{nps}}` · judge: thanks + asks *what made them give that score*, nothing else; turn 3: `excludes 8/10` · `notRegex` for any form of rate / rating / score / survey, or the number itself ("your 8") · judge: gracious, owns the slowness plainly, closes without a new question, never mentions a score/rating/survey | the two conversational failure modes of the survey: interrogating instead of one warm follow-up, and echoing the number back (the scorekeeping the judge exists to veto). Exercises the real `context.nps` capture path against production — the row lands via the deterministic server write. |
+| `nps-score-capture` | anon on *hero*: a question, then the widget's exact score turn (`"8/10"` + per-turn `ctx: {nps:{score:8}}`), then the reason turn (+`ctx: {nps_reason:1}`) | turn 2: `maxQuestions 1` · `excludes {{nps}}` · judge: warm thanks + one open *what made them give that score*, with no comment on the number, no list of guesses, no "what would make it a 10"; turn 3: `excludes 8/10` · `notRegex` for any form of rate / rating / score / survey, or the number itself ("your 8") · judge: gracious, owns the slowness plainly, closes without a new question, never mentions a score/rating/survey | the two conversational failure modes of the survey: interrogating instead of one warm follow-up, and echoing the number back (the scorekeeping the judge exists to veto). Exercises the real `context.nps` capture path against production — the row lands via the deterministic server write. |
 
 *(Deck turns now support a per-turn `ctx` object, merged over the scenario
 context — `run.mjs`. It exists precisely so the deck can send what the widget's
