@@ -7775,8 +7775,7 @@ async function handleChatPost(req: Request): Promise<Response> {
       (!substanceGate
         ? " Speak on this beat; do not hold."
         : cnt <= 1 || lastFollowUp
-        ? " Speak, unless they have clearly ended the conversation or asked for time" +
-          (raised && !lastFollowUp ? ", or your answer left nothing to add on what they raised." : ".")
+        ? " Speak, unless they have clearly ended the conversation or asked for time."
         : " If nothing you could honestly say does this job, hold (set speak to false): silence is better than filler.");
     // If the team left a one-time HOUSE INSTRUCTION for this patron, a proactive
     // beat is a natural moment to honour it (you have no tools here, so weave it

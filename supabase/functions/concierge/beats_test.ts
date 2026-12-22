@@ -1338,7 +1338,7 @@ Deno.test("the first follow-up is told what the answer on their screen covered",
   for (const raised of [true, false]) {
     const note = toldInAnswerNote(answer, raised);
     assert(note.includes("There is a 30-night trial.") && !note.includes("{{"), "the end is quoted, tokens are not");
-    assert(note.includes("hold (set speak to false)") === raised, "silence is offered only when what they raised is covered");
+    assert(!/\bhold\b|speak to false/i.test(note), "no hold exit: with one, it went quiet with plenty left to say");
   }
   assertEq(toldInAnswerNote("  ", true), "", "nothing said, no note");
 });

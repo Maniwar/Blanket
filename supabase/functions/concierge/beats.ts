@@ -157,15 +157,18 @@ const quotable = (l: string) => l.replace(/\{\{[^{}]*\}\}/g, "").replace(/\s+/g,
 
 /** The first follow-up's version of spentDoorsNote. Nothing told it what the
  *  answer on their screen had covered, so it offered the same trial again in new
- *  words in about half of the replays. When they raised something and the answer
- *  covered it, silence is allowed: stretching for more is how it drifted. */
+ *  words in about half of the replays. No hold exit here either: offered one, it
+ *  went quiet in 8 of 8 price replays with the delivery time and the mending still
+ *  untold. When there really is nothing left, retellCheck stops the line. */
 export function toldInAnswerNote(answer: string, raised: boolean): string {
   const said = typeof answer === "string" ? quotable(answer) : "";
   if (!said) return "";
   return ` YOUR ANSWER, still on their screen: "${said}". They have read it. Every fact, offer and policy in it ` +
     "is told, the ones at the end too, and the same point in other words is still the same point. " + (raised
-      ? "Give another fact from KNOWLEDGE that bears on what they raised. If your answer already covered all of " +
-        "that, hold (set speak to false): do not stretch for more, and do not change the subject."
+      ? "Go through KNOWLEDGE for a fact that bears on what they raised and is not in your answer, and tell them " +
+        "that. If it was the price, that is whichever of these your answer left out: what the price covers, trying it " +
+        "and returning it, repairs, how long it lasts, when it arrives. Do not present a detail that has nothing to do " +
+        "with what they raised, such as a color, as if it helped with it."
       : "Give them something it leaves out.");
 }
 

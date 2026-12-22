@@ -271,6 +271,7 @@ export const scenarios = [
         beat: { seconds: 25, count: 1 },
         checks: [
           { judge: "Judge only the LAST assistant line. It passes if it is silent ([HOLD]) or if its main point is something the assistant's previous message did not say. It FAILS if its main point is already in that message, even in other words: the materials, the family mill, the numbering, mending for life, or being able to try it for 30 nights (adding the refund to the trial is still the trial)." },
+          { held: false }, // there is plenty left to say: what the price covers, when it arrives
           { maxQuestions: 0 },
         ],
       },
