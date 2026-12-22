@@ -1675,8 +1675,8 @@ export function followUpJob(m: FollowUpMoment): string {
       "have not been told yet." + noInvite;
   }
   return "JOB: HELP THEM CHOOSE. If you have not recommended anything yet, recommend one thing and give the reason " +
-    "in terms of what they told you. If you have, do not name or describe it again: give the one fact that " +
-    "answers their next question, and that you have not told them yet. After a price, that is how trying it or " +
-    "returning it works; after a choice, when it would arrive; washing only if they asked about care. If you " +
-    "have nothing like that, hold." + noInvite;
+    "in terms of what they told you. If you have, do not name or describe it again: tell them whichever of these " +
+    "they have not heard and would help most now: how trying it at home and returning it works, when it would " +
+    "arrive, or what the price covers. Speak about washing only if they asked about care. Hold only if they have " +
+    "heard all of that." + noInvite;
 }
