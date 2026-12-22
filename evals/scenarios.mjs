@@ -217,7 +217,7 @@ export const scenarios = [
         beat: { seconds: 75, count: 2 },
         checks: [
           { excludes: "[HOLD]" },
-          { judge: "Judge only the LAST assistant line. It passes if it is silent, or if its point is something not yet said in THIS conversation: care, the trial, returns, delivery, the box, the mill, another cloth, gifting. Naming the Loden while making such a point is fine. It FAILS if it describes or praises the Loden again: its color, its dye, how it looks, or where it suits." },
+          { judge: "Judge only the LAST assistant line. It passes if it is silent, or if its point is something not yet said in THIS conversation: care, the trial, returns, delivery, the box, the mill, another cloth, gifting. Naming the Loden while making such a point is fine, so 'sleep under the Loden for 30 nights and send it back for a refund' passes: that is the trial, not a description. It FAILS if it describes or praises the Loden again: its color, its dye, how it looks, or where it suits." },
         ],
       },
     ],
@@ -258,7 +258,7 @@ export const scenarios = [
           { held: false },
           { excludes: "?" },
           { excludes: "{{action:commission}}" },
-          { judge: "The line is a short goodbye that leaves the door open and touches on what the shopper was weighing (the study, the Loden or the Graphit). An offer to remember this for next time by signing in is fine. It FAILS if it introduces a new product fact, pitches, urges, or mentions that they went quiet." },
+          { judge: "The line is a short goodbye that leaves the door open and names what the shopper was weighing. Any one of these is enough: the study, the Loden, the Graphit, or the choice between them. A line that names none of them ('your question', 'whatever you were asking about') FAILS. An offer to remember this for next time by signing in is fine. It FAILS if it introduces a new product fact, pitches, urges, or mentions that they went quiet." },
         ],
       },
     ],
