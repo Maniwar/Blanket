@@ -429,10 +429,14 @@ every knob to the admin card that owns it.*
   to ~300ms per word of the newest assistant reply (capped at 90s) — the
   widget never interrupts someone mid-paragraph, and `status().readFloorMs`
   exposes the floor so the conformance harness expects the same number the
-  widget enforces. Server-side defense for other clients: when the reply on
-  screen runs past 80 words, the first beat's hot-exchange override stands
-  down and the brief demands one short fresh step or a hold — never more
-  prose stacked on unread prose.
+  widget enforces. Server-side defense for other clients (`stillReadingReply`,
+  `beats.ts`): when the reply on screen runs past 80 words **and its reading time
+  has not passed yet**, the first beat's hot-exchange override stands down and the
+  brief demands one short fresh step or a hold — never more prose stacked on
+  unread prose. Until 2026-12-22 it looked at length alone: the first follow-up
+  after a long answer held, the widget asked again as the first, and it held
+  again, so those shoppers got no follow-up and no goodbye. Opening the live page
+  showed it; the scripted beats all used short replies.
 - **Opening the panel earns an immediate goal beat.** The open is the visit's
   highest-attention moment, so the goal-directed opener lands while the
   visitor is actually looking: ~1.2s for a signed-in patron, ~3s for an

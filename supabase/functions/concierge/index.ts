@@ -79,6 +79,7 @@ import {
   EchoFilter,
   FOLLOWUP_STYLE,
   raisedAPoint,
+  stillReadingReply,
   followUpJob,
 } from "./beats.ts";
 
@@ -7656,11 +7657,12 @@ async function handleChatPost(req: Request): Promise<Response> {
     // long: a reader mid-paragraph is engaged, not idle — piling a fresh line
     // on top of 80+ unread words is interruption dressed as attentiveness.
     // (The widget also floors the first rung's timer to ~300ms/word, so this
-    // guard is the server-side defense for clients that don't.)
+    // guard is the server-side defense for clients that don't: it lifts once
+    // that reading time has passed.)
     const lastMsg = validated.messages[validated.messages.length - 1];
     const lastReplyWords = (lastMsg && lastMsg.role === "assistant" && typeof lastMsg.content === "string")
       ? lastMsg.content.split(/\s+/).filter(Boolean).length : 0;
-    const stillReading = cnt === 1 && lastReplyWords > 80;
+    const stillReading = cnt === 1 && stillReadingReply(lastReplyWords, secs);
     const hotExchange = cnt === 1 && secs <= 30 && !stillReading;
     if (stillReading && beatAudit) beatAudit.stillReading = lastReplyWords;
     let actionBrief = beatDecision

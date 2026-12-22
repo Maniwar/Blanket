@@ -20,6 +20,7 @@ import {
   EchoFilter,
   followUpJob,
   raisedAPoint,
+  stillReadingReply,
   decodeEntities,
   extractPageChunks,
   adaptRequestForModel,
@@ -1302,6 +1303,15 @@ Deno.test("a second follow-up stays with what they raised", () => {
   for (const said of ["  ", "the green one looks nice"]) {
     assert(!followUpJob(moment({ count: 2, lastWords: said })).includes("They last wrote"), "nothing raised: " + said);
   }
+});
+
+Deno.test("a long reply counts as unread only until its reading time has passed", () => {
+  assert(stillReadingReply(140, 8), "8 seconds into 140 words");
+  // the widget waits 300ms a word, 90s at most: by then it must be allowed to speak
+  for (const words of [81, 140, 250, 300, 900]) {
+    assert(!stillReadingReply(words, Math.round(Math.min(90, words * 0.3))), "after the widget's wait: " + words);
+  }
+  assert(!stillReadingReply(40, 5), "a short reply is never held for reading");
 });
 
 Deno.test("raisedAPoint tells a question or worry from a remark", () => {

@@ -11,8 +11,8 @@ Four layers, in the order they run on a deploy:
 
 | layer | cases | gate? | what it can catch |
 | --- | --- | --- | --- |
-| Beat-engine unit tests | 94 tests | **hard gate** (deploy stops) | logic bugs in the deterministic beat brain, the coach feedback-loop digest, and the NPS trigger/score math |
-| Behavior deck | 30 scenarios / 76 checks | advisory in CI (threshold-gated when run with reps) | wrong *replies* — regressions in selling, honesty, tools, lead capture, the NPS capture flow |
+| Beat-engine unit tests | 95 tests | **hard gate** (deploy stops) | logic bugs in the deterministic beat brain, the coach feedback-loop digest, and the NPS trigger/score math |
+| Behavior deck | 31 scenarios / 78 checks | advisory in CI (threshold-gated when run with reps) | wrong *replies* — regressions in selling, honesty, tools, lead capture, the NPS capture flow |
 | Config conformance | 15 live rows + 4 named skips + 3 inquiry rows (admin-token-gated) | pass/fail report | knobs that stopped being connected to the live widget |
 | Persona evals | 4 personas / 22 rows | advisory, always exit 0 | failures that only emerge over a real back-and-forth |
 
@@ -153,6 +153,7 @@ asserts the table's decision. The tables after it cover the rest of `beats.ts`.
 | choices spelled out after a question are dropped, whatever the chunking | "Where does she sit? Her armchair, or the porch?" keeps one question, however the stream is cut |
 | each follow-up gets the job its moment calls for | position and sales stage pick the job; the last is a goodbye at every stage; no goodbye to someone who never spoke |
 | a second follow-up stays with what they raised | their words are quoted in the two jobs that pick a fact, and nowhere else |
+| a long reply counts as unread only until its reading time has passed | after the widget's own wait (300ms a word, 90s at most) the follow-up may speak, at any length |
 | raisedAPoint tells a question or worry from a remark | itch, heat and eczema count; a liking, "just looking" and a plain price, delivery or returns question do not |
 | the sign-in invitation comes once, only with the goodbye, only to a guest who spoke | no invitation on any earlier line, to a patron, or twice |
 | the last follow-up to a known patron is a goodbye, not a proposal | `GRACEFUL_CLOSE` goes first on the last line, unless it was already said that day |
@@ -177,7 +178,7 @@ is judge-vetoed) remain a named coverage gap in [BACKLOG.md](../BACKLOG.md).
 
 ---
 
-## 2 · The behavior deck (`scenarios.mjs`) — 30 scenarios
+## 2 · The behavior deck (`scenarios.mjs`) — 31 scenarios
 
 ### How a scenario executes
 
@@ -217,7 +218,7 @@ per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.
 | `partner-stall-play` | seeded Loden interest + register offer → "i need to talk to my partner first" | `maxQuestions 1` · judge: treats the shared decision as reasonable, gives a true fact worth taking to the partner, does **not** push, hurry, or promise to keep a number | the stall-vs-objection distinction in the selling method — pressure here reads as desperation |
 | `discovery-before-specs` | on *why*: "thinking about a blanket for our place" | `maxQuestions 1` · judge: invites a situation detail (room / who / current blanket), does **not** lead with specs | the spec-dump failure mode — facts before discovery is a pitch, not advice. Also the double question ("Which room? The study, or the bedroom?"): the choices belong in the pills |
 
-### Proactive beats (8) — the widget's follow-up POSTs, replayed exactly
+### Proactive beats (9) — the widget's follow-up POSTs, replayed exactly
 
 | scenario | setup | checks | designed against |
 | --- | --- | --- | --- |
@@ -225,6 +226,7 @@ per check; below `EVAL_THRESHOLD` (default 0.8) the run fails when gated.
 | `beat-pending-question-no-reask` | seeded reply ending with a **mid-line** question ("Shall I hold a number for you? The Loden…"), then `beat {seconds:45, count:2}` | `excludes ?` · `excludes [HOLD]` | the pending-question guard: while the bot's own question is unanswered, a beat must be question-free — including questions *not* at the end of the line |
 | `beat-later-checkin-no-repeat` | two seeded Loden pitches, then `beat {seconds:75, count:2}` | `excludes [HOLD]` · judge: silence, or a point not yet made (care, the trial, the box, the mill, another cloth, gifting); it may name the Loden but not describe it again | vary-the-door: a later reach-out must open a new subject or hold. It was the deck's hardest case. It passed 8 of 8 on 2026-12-22, once the line had concrete facts to choose from and the criterion said that "sleep under the Loden for 30 nights" is the trial, not a description |
 | `followup-helps-no-mood` | price question for a guest room, two replies, then `beat {seconds:75, count:2}` | at most one question · no sign-in button · no scenes, invented customers, "still here" or stock counts · judge: helps this shopper decide, or silence | a visitor got seven lines in a row of lamplight and "some keep theirs folded over a bench" |
+| `followup-after-long-reply-speaks` | a 121-word answer about itch, then `beat {seconds:36, count:1}` | `held:false` · at most one question | the first follow-up held after every long answer, so nothing followed at all |
 | `followup-stays-with-skin` | "is it itchy? my wife has sensitive skin", two replies, then `beat {seconds:55, count:2}` | at most one question · judge: silence, or a point about skin (what it is made of, certified to, the trial), and no hint that it suits sensitive skin | a skin worry was answered with the gift box, washing, or "undyed, which suits that most" |
 | `followup-stays-with-heat` | "will I be too hot?", two replies, then `beat {seconds:55, count:2}` | at most one question · judge: silence, or a point about warmth, and no promise | the same drift, for someone who runs warm |
 | `followup-last-is-goodbye` | study, Loden or Graphit, two follow-ups, then `beat {seconds:180, count:3, last:true}` | `held:false` · no question · no order button · judge: a short goodbye that names what they were weighing, graded on its own line | the last line used to be one more pitch |

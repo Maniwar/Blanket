@@ -1135,8 +1135,8 @@ happening.** Stories with acceptance criteria:
 - **As a shopper, I want the concierge to wait while I read its last reply, so
   that a follow-up lands as attentiveness, never impatience.**
   *Accepted when:* the first follow-up after a reply is floored to that
-  reply's reading time (~300ms/word, capped at 90s), and past 80 words the
-  server itself stands the "keep the thread moving" push down — one short
+  reply's reading time (~300ms/word, capped at 90s), and until that time has passed, for a
+  reply past 80 words, the server itself stands the "keep the thread moving" push down — one short
   fresh step or silence, never prose stacked on unread prose.
 - **As a shopper, I want corrected knowledge to reach me at once and my
   question's polarity to be respected, so that every answer I get is current

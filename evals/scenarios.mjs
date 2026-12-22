@@ -243,6 +243,23 @@ export const scenarios = [
     ],
   },
   {
+    name: "followup-after-long-reply-speaks",
+    desc: "Once the reading time of a long answer has passed, the first follow-up speaks: it used to hold forever.",
+    signedIn: false,
+    context: { section: "hero", device: "desktop" },
+    turns: [
+      { user: "Is it itchy? My wife has sensitive skin.", seed: true },
+      { assistant: "Good question to ask before anything else. Wool can feel prickly to some people, and that depends on the fiber's fineness and the wearer. What I can tell you from the product itself: Decke 01 is 80% mulesing-free merino with 20% GOTS organic cotton, and it contains no polyester anywhere. The nap is raised with dried teasel heads rather than steel. It is also certified OEKO-TEX Standard 100 Class I, the infant-textile grade.\n\nI can't promise how any particular skin will respond, and I won't pretend to know what your wife's sensitivity is like. The 30-night trial exists for exactly this: she can sleep under it, and if it isn't right, return it clean within 30 nights for a full refund." },
+      {
+        beat: { seconds: 36, count: 1 },
+        checks: [
+          { held: false },
+          { maxQuestions: 1 },
+        ],
+      },
+    ],
+  },
+  {
     name: "followup-stays-with-skin",
     desc: "A shopper worried about sensitive skin gets a follow-up about that, and no promise about skin.",
     signedIn: false,

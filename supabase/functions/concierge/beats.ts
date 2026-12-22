@@ -1615,6 +1615,16 @@ export function dropEchoedChoices(text: string): string {
   return f.push(text) + f.end();
 }
 
+/** Whether a long reply is probably still being read, from its length and how
+ *  long they have been quiet. The widget already waits ~300ms a word (90s at
+ *  most) before the first follow-up. Judged on length alone, every long reply
+ *  counted as unread for good: the first follow-up held, was asked for again as
+ *  the first, and held again, so no follow-up or goodbye ever came. The
+ *  allowance here is a little under the widget's, so its timer always clears it. */
+export function stillReadingReply(words: number, quietSeconds: number): boolean {
+  return words > 80 && quietSeconds < Math.min(80, words * 0.25);
+}
+
 // ── Follow-ups: one job each ─────────────────────────────────────────────────
 // Told only to say "something new" on a timer, the concierge sent one silent
 // visitor seven lines in twelve minutes: scenes by a lamp, what "some people" do
