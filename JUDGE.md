@@ -149,6 +149,14 @@ that keeps it high-precision: **"When uncertain, pass it."** The judge is a
 defect filter, not a taste critic — false vetoes (silencing good lines) are
 treated as worse than a rare miss, which is why the whole design is precision-biased.
 
+**Four checks run in code before the model judge**, and the merchant's floor cannot
+relax them: `claimsOutboundContact` (a call that never happened),
+`claimsOtherCustomers` (defect 11), `promisesForHealth` ("the simplest choice for
+sensitive skin"; an open "whether it suits her skin" passes) and, for in-chat
+follow-ups before the goodbye, `repeatsWhatWasSaid` (a line made only of words used
+since the shopper last spoke). A line they reject gets the same single redraft as
+any other veto.
+
 **Widget controls are single-sourced, and the judge never sees the raw token.**
 Every `{{…}}` the app renders (`{{action:signin|commission|snooze}}`, `{{form:…}}`,
 `{{reply:…}}`, `{{nps}}`, `{{img:…}}`, `{{video:…}}`) lives in one registry —

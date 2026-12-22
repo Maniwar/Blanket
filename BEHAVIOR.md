@@ -199,9 +199,12 @@ every knob to the admin card that owns it.*
   the shopper's last message, so it says "the Loden or the Graphit for your study",
   never "whatever you were asking about".
 
-  **Nothing said twice.** `repeatsWhatWasSaid` (`beats.ts`) rejects a line whose
+  **No line that only repeats.** `repeatsWhatWasSaid` (`beats.ts`) rejects a line whose
   every full sentence is at least 80% words already used since the shopper last
   spoke, the long answer included. The model gets one rewrite, then stays quiet.
+  It compares words, not meaning: a fact told again in new words still passes. On
+  the live page (2026-12-22) the first follow-up named the 30-night trial again
+  right after an answer that had mentioned it, in two visits of two.
 
   **A silent turn is still a turn.** When a follow-up holds, the widget moves on to
   the next job, so a silence costs at most three requests and the goodbye still
