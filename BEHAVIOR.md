@@ -178,6 +178,7 @@ every knob to the admin card that owns it.*
   | line | job |
   | --- | --- |
   | 1st | **Pick up their thread**: something the answer left out that they would ask for next, or an easy choice |
+  | 1st, after a doubt | **Stay with their doubt**: one statement that helps them settle it; no choice of versions, no ordering |
   | 2nd, browsing or engaged | **Help them choose**: one recommendation with a reason from what they said; if one was already made, the trial, the delivery time or what the price covers, whichever they have not heard |
   | 2nd, evaluating or objecting | **Clear the likely doubt**: what the price covers, how returns work, how long it lasts |
   | 2nd, ready | **Make it easy**: the next step and the button for it |

@@ -155,6 +155,11 @@ export function hasPendingAsk(trailingRunLines: string[]): boolean {
  *  of a long answer (often the trial) came back a minute later as news. */
 const quotable = (l: string) => l.replace(/\{\{[^{}]*\}\}/g, "").replace(/\s+/g, " ").trim().slice(0, 1500);
 
+/** They doubt it will be right for them (itch, too warm, an allergy). */
+export function voicesDoubt(lastWords: string | undefined): boolean {
+  return DOUBT_RE.test(lastWords ?? "") && !weighsPrice(lastWords ?? "");
+}
+
 /** They are weighing the price: after the answer there is always something left to
  *  say, so this first follow-up is not offered silence. */
 export function weighsPrice(lastWords: string): boolean {
@@ -176,10 +181,10 @@ export function toldInAnswerNote(answer: string, lastWords: string): string {
     "your answer or what it left out. " + (weighsPrice(lastWords)
       ? "They are weighing the price. Tell them one of these that KNOWLEDGE covers and your answer did not: what " +
         "the price includes, trying it and returning it, repairs, how long it lasts, when it arrives."
-      : DOUBT_RE.test(lastWords)
+      : voicesDoubt(lastWords)
       ? "If your answer did not say how they can try it or return it, tell them that: it lets them settle the " +
         "doubt themselves. If it did, give a fact from KNOWLEDGE that answers the very thing they raised. Only " +
-        "when your answer has told them both, hold (set speak to false). Care, colors, the box, the maker and delivery do not answer a " +
+        "when your answer has told them both, hold (set speak to false). Care, colors, the box, the maker, the price and delivery do not answer a " +
         "doubt about how it feels or whether it suits them."
       : "Give them something it leaves out.");
 }
@@ -1893,6 +1898,11 @@ export function followUpJob(m: FollowUpMoment): string {
   if (m.stage === "won") {
     return "JOB: LOOK AFTER THEM. They have already ordered. Tell them one useful thing about what happens next or " +
       "how to look after it. Do not sell." + noInvite;
+  }
+  if (m.count <= 1 && voicesDoubt(m.lastWords)) {
+    return "JOB: STAY WITH THEIR DOUBT. They are not sure it is right for them, and nothing else is worth saying " +
+      "until that is settled. One statement that helps them settle it. Do not ask which version they like, offer a " +
+      "comparison, or bring up ordering." + noInvite;
   }
   if (m.count <= 1) {
     return "JOB: PICK UP THEIR THREAD. Continue the last thing they said or asked and make their next decision " +

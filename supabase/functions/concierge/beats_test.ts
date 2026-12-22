@@ -1289,6 +1289,10 @@ const moment = (over = {}) => ({ count: 1, last: false, spoke: true, stage: null
 
 Deno.test("each follow-up gets the job its moment calls for", () => {
   assert(followUpJob(moment()).includes("PICK UP THEIR THREAD"), "first");
+  for (const [lastWords, job] of [["I sleep hot. Will this be too warm?", "STAY WITH THEIR DOUBT"], ["is it itchy?", "STAY WITH THEIR DOUBT"],
+    ["is it too expensive?", "PICK UP THEIR THREAD"], ["which one suits a bright room?", "PICK UP THEIR THREAD"]]) {
+    assert(followUpJob(moment({ lastWords })).includes(job), "first, after: " + lastWords);
+  }
   assert(followUpJob(moment({ count: 2 })).includes("HELP THEM CHOOSE"), "second, stage unknown");
   assert(followUpJob(moment({ count: 2, stage: "evaluating" })).includes("CLEAR THE LIKELY DOUBT"), "second, weighing it");
   assert(followUpJob(moment({ count: 2, stage: "ready" })).includes("MAKE IT EASY"), "second, ready");

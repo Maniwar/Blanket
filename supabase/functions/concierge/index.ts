@@ -86,6 +86,7 @@ import {
   readRetell,
   retellCheck,
   toldInAnswerNote,
+  voicesDoubt,
   weighsPrice,
   followUpJob,
 } from "./beats.ts";
@@ -7728,12 +7729,14 @@ async function handleChatPost(req: Request): Promise<Response> {
           "pending), and do not substitute a different subject.")
       : "";
     if (hotExchange && (!beatDecision || beatDecision.action === "HOLD")) {
-      actionBrief = " THEY SPOKE ONLY MOMENTS AGO — this is a LIVE exchange, not idle re-engagement, " +
+      // The next step below (a choice, the register) is no answer to a doubt: with
+      // it, "I sleep hot" was followed by a question about colors.
+      actionBrief = voicesDoubt(lastWords) ? " THEY SPOKE ONLY MOMENTS AGO, so keep it to one short plain line."
+        : " THEY SPOKE ONLY MOMENTS AGO — this is a LIVE exchange, not idle re-engagement, " +
         "and a live exchange never goes dead on the first beat: offer the single most natural next " +
         "step (a shade more depth on what they asked, a choice to put in front of them, or the " +
         "register when they're warm) in one short plain line. Hold (speak false) here only if they " +
-        "clearly closed the conversation themselves" +
-        (mayRunDry ? ", or nothing is left to say on what they raised." : ".");
+        "clearly closed the conversation themselves.";
       if (beatAudit) beatAudit.hotExchangeOverride = true;
     }
     if (stillReading) {
