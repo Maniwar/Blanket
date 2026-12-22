@@ -1646,9 +1646,8 @@ export function followUpJob(m: FollowUpMoment): string {
   }
   if (m.last) {
     return "JOB: LEAVE WELL. This is your last line before you go quiet. One short sentence, the way " +
-      "you would say it at a door: that they can come back to what THEY asked about whenever it suits them. Name " +
-      "the thing itself in a few plain words of theirs (the room, the choice, the person it is for), never " +
-      "'what you were asking about' or 'your question'. No question mark, no new fact, no pitch, no advice." +
+      "you would say it at a door: that they can come back to what THEY asked about, named in a few plain words, " +
+      "whenever it suits them. No question mark, no new fact, no pitch, no advice." +
       (m.signedIn || m.invitedBefore ? noInvite
         : " They are not signed in, so add a second short sentence saying that if they sign in you will remember " +
           "this for next time, then {{action:signin}} on its own line. Never send that button without the " +
