@@ -1306,8 +1306,9 @@ Deno.test("a second follow-up stays with what they raised", () => {
 
 Deno.test("raisedAPoint tells a question or worry from a remark", () => {
   for (const t of ["is it itchy? my wife has sensitive skin", "will I be too hot", "I run hot and I'm worried about that",
-    "my son has eczema", "how long does it take", "not sure about the size"]) assert(raisedAPoint(t), "raised: " + t);
-  for (const t of ["", undefined, "the green one looks nice", "just looking", "thanks, it's for my study"]) {
+    "my son has eczema", "does it pill", "not sure about the size", "how much is it, and is it itchy?"]) assert(raisedAPoint(t), "raised: " + t);
+  for (const t of ["", undefined, "the green one looks nice", "just looking", "thanks, it's for my study",
+    "how much is it? I'd want it for our guest room", "how long does it take", "can I return it?"]) {
     assert(!raisedAPoint(t), "not raised: " + t);
   }
 });

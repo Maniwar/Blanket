@@ -1639,12 +1639,16 @@ export interface FollowUpMoment {
 
 /** Whether the shopper's last message asked something or voiced a worry, so a
  *  later follow-up must stay on it. "The green one looks nice" did neither.
- *  Decided here because the model did not keep the two apart when asked to. */
+ *  Decided here because the model did not keep the two apart when asked to.
+ *  A plain price, delivery or returns question is settled by its answer: held
+ *  open, the next line only repeated the price. */
 export function raisedAPoint(text: string | undefined): boolean {
   const t = (text ?? "").trim();
   if (!t) return false;
-  return t.includes("?") ||
-    /^(?:is|are|am|will|would|does|do|did|can|could|should|has|have|how|what|which|why|when|where|who)\b/i.test(t) ||
+  const asks = t.includes("?") ||
+    /^(?:is|are|am|will|would|does|do|did|can|could|should|has|have|how|what|which|why|when|where|who)\b/i.test(t);
+  const settled = /\b(?:how much|price[sd]?|cost\w*|ship\w*|deliver\w*|arriv\w*|how long|how soon|return\w*|refund\w*)\b/i.test(t);
+  return (asks && !settled) ||
     /\b(?:worr(?:y|ied|ies)|concern(?:ed|s)?|afraid|nervous|unsure|not sure|allerg\w*|sensitive|itch\w*|eczema|asthma|too (?:hot|warm|cold|heavy|big|small|thick|thin|much|expensive))\b/i.test(t);
 }
 
