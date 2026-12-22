@@ -1335,12 +1335,15 @@ Deno.test("a follow-up that only repeats the answer above it is caught", () => {
 
 Deno.test("the first follow-up is told what the answer on their screen covered", () => {
   const answer = "It is wool. " + "And so on. ".repeat(80) + "There is a 30-night trial. {{reply:Show me}}";
-  for (const raised of [true, false]) {
-    const note = toldInAnswerNote(answer, raised);
+  // silence is offered only after a question that can run dry: with it, a price
+  // question got none of the delivery, trial or repairs it had not been told
+  for (const [said, mayHold] of [["is it itchy?", true], ["will it be too warm?", true],
+    ["$589 is a lot for a blanket. What do I get for it?", false], ["is it worth it?", false], ["just looking", false]] as const) {
+    const note = toldInAnswerNote(answer, said);
     assert(note.includes("There is a 30-night trial.") && !note.includes("{{"), "the end is quoted, tokens are not");
-    assert(!/\bhold\b|speak to false/i.test(note), "no hold exit: with one, it went quiet with plenty left to say");
+    assertEq(/speak to false/.test(note), mayHold, said);
   }
-  assertEq(toldInAnswerNote("  ", true), "", "nothing said, no note");
+  assertEq(toldInAnswerNote("  ", "is it itchy?"), "", "nothing said, no note");
 });
 
 Deno.test("the same point in new words: what is asked, and which answers count", () => {

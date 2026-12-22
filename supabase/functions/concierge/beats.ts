@@ -157,18 +157,25 @@ const quotable = (l: string) => l.replace(/\{\{[^{}]*\}\}/g, "").replace(/\s+/g,
 
 /** The first follow-up's version of spentDoorsNote. Nothing told it what the
  *  answer on their screen had covered, so it offered the same trial again in new
- *  words in about half of the replays. No hold exit here either: offered one, it
- *  went quiet in 8 of 8 price replays with the delivery time and the mending still
- *  untold. When there really is nothing left, retellCheck stops the line. */
-export function toldInAnswerNote(answer: string, raised: boolean): string {
+ *  words in about half of the replays. What is left to say depends on what they
+ *  raised, and that is decided here. After a price question there is always more,
+ *  and offered silence it went quiet in 8 of 8 replays. After any other question
+ *  there may be nothing, and made to speak it gave washing tips to someone who
+ *  sleeps hot. */
+export function toldInAnswerNote(answer: string, lastWords: string): string {
   const said = typeof answer === "string" ? quotable(answer) : "";
   if (!said) return "";
+  const price = /[$€£]\s?\d|\b(?:pric\w+|cost\w*|expensive|afford\w*|worth|budget)\b/i.test(lastWords);
   return ` YOUR ANSWER, still on their screen: "${said}". They have read it. Every fact, offer and policy in it ` +
-    "is told, the ones at the end too, and the same point in other words is still the same point. " + (raised
-      ? "Go through KNOWLEDGE for a fact that bears on what they raised and is not in your answer, and tell them " +
-        "that. If it was the price, that is whichever of these your answer left out: what the price covers, trying it " +
-        "and returning it, repairs, how long it lasts, when it arrives. Do not present a detail that has nothing to do " +
-        "with what they raised, such as a color, as if it helped with it."
+    "is told, the ones at the end too, and the same point in other words is still the same point. Do not mention " +
+    "your answer or what it left out. " + (price
+      ? "They are weighing the price. Tell them one of these that KNOWLEDGE covers and your answer did not: what " +
+        "the price includes, trying it and returning it, repairs, how long it lasts, when it arrives."
+      : raisedAPoint(lastWords)
+      ? "If your answer did not say how they can try it or return it, tell them that: it lets them settle the " +
+        "question themselves. If it did, give a fact from KNOWLEDGE that answers the very thing they raised. If " +
+        "none is left, hold (set speak to false). Care, colors, the box, the maker and delivery do not answer a " +
+        "question about how it feels or whether it suits them."
       : "Give them something it leaves out.");
 }
 

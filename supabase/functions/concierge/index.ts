@@ -7566,7 +7566,7 @@ async function handleChatPost(req: Request): Promise<Response> {
     const spentNote = !goodbye && !crossNote && cnt >= 2
       ? spentDoorsNote(trailingRun.map((m) => typeof m.content === "string" ? m.content : ""), SUBJECT_NAMES, raised)
       : spoke && !goodbye && cnt <= 1
-      ? toldInAnswerNote(alreadyTold.join(" "), raised)
+      ? toldInAnswerNote(alreadyTold.join(" "), lastWords)
       : "";
     // The Sales Ledger decides this beat's action — numbers, not guessing.
     // Signed-out or any failure → null → the prompt's own judgment applies.
@@ -7775,7 +7775,8 @@ async function handleChatPost(req: Request): Promise<Response> {
       (!substanceGate
         ? " Speak on this beat; do not hold."
         : cnt <= 1 || lastFollowUp
-        ? " Speak, unless they have clearly ended the conversation or asked for time."
+        ? " Speak, unless they have clearly ended the conversation or asked for time" +
+          (spentNote.includes("set speak to false") ? ", or there is nothing left to say on what they raised." : ".")
         : " If nothing you could honestly say does this job, hold (set speak to false): silence is better than filler.");
     // If the team left a one-time HOUSE INSTRUCTION for this patron, a proactive
     // beat is a natural moment to honour it (you have no tools here, so weave it
